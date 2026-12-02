@@ -25,7 +25,9 @@
 #include "include/ui/mainwindow.h"
 
 #ifdef Q_OS_WIN
+#include "include/sys/TunDiagnostics.h"
 #include "include/sys/windows/guihelper.h"
+#include "include/ui/fsnt/FsntControls.h"
 #endif
 
 namespace {
@@ -85,6 +87,33 @@ namespace {
     // заново уже после её возврата. Доложить о починке сразу означало бы
     // запустить проверки посреди перезапуска ядра: человек нажимал кнопку и
     // тут же получал свежий красный диагноз «ядро не запущено».
+#ifdef Q_OS_WIN
+    // Снятие чужих адаптеров необратимо и трогает не наше имущество, поэтому
+    // спрашиваем, и спрашиваем с числом: человек должен видеть, сколько штук
+    // исчезнет. Вернуть их может только переустановка того клиента.
+    void diagRemoveLeftovers(const QStringList &ids, const CheckResult::FixDone &done) {
+        const bool agreed = Fsnt::Confirm(
+            GetMessageBoxParent(), QObject::tr("Remove the leftovers?"),
+            QObject::tr("This removes %1 tunnel adapters that another VPN client left behind. They are not working now, so nothing "
+                        "else changes. Restart Windows afterwards and start the tunnel again.")
+                .arg(ids.size()),
+            QObject::tr("Remove"));
+        if (!agreed) {
+            done();
+            return;
+        }
+
+        const auto result = Sys::WinTunDiag::RemoveDevices(ids);
+        if (result == Sys::WinTunDiag::RemovalResult::Done) {
+            MessageBoxInfo(QObject::tr("Leftovers of other VPN clients"),
+                           QObject::tr("Done. Restart Windows and start the tunnel again."));
+        } else {
+            MessageBoxWarning(QObject::tr("Leftovers of other VPN clients"), Sys::WinTunDiag::RemovalText(result));
+        }
+        done();
+    }
+#endif
+
     void diagApplyTransport(const CheckResult::FixDone &done) {
         auto *engine = Engine::host();
         auto *connection = engine == nullptr ? nullptr : engine->connection();
@@ -315,6 +344,30 @@ namespace Fsnt {
                 return diagFailed(QObject::tr("System proxy is selected, but it is not active."),
                               QObject::tr("Apply"), [](const auto &done) { diagApplyTransport(done); });
             }};
+
+#ifdef Q_OS_WIN
+        // Перед проверкой самого адаптера: если чужие остатки и правда мешают,
+        // то отсутствие нашего адаптера — их следствие, а не отдельная беда.
+        checks << Check{
+            QObject::tr("Leftovers of other VPN clients"), [] {
+                const auto leftovers = Sys::WinTunDiag::ForeignTunnelLeftovers();
+                if (leftovers.isEmpty()) return diagOk();
+
+                QStringList names;
+                QStringList ids;
+                for (const auto &device : leftovers) {
+                    names << (device.description.isEmpty() ? device.instanceId : device.description);
+                    ids << device.instanceId;
+                }
+                // Текст берём тот же, что печатает отказ запуска: одна строка на
+                // две витрины, и человек читает в окне ровно то, что в журнале.
+                return diagWarn(Sys::WinTunDiag::HeadlineFor(Sys::WinTunDiag::Verdict::ForeignTunnelLeftover,
+                                                             QString::number(names.size()),
+                                                             names.join(QStringLiteral(", "))),
+                                QObject::tr("Remove"),
+                                [ids](const CheckResult::FixDone &done) { diagRemoveLeftovers(ids, done); });
+            }};
+#endif
 
         checks << Check{
             QObject::tr("Tunnel adapter"), [] {

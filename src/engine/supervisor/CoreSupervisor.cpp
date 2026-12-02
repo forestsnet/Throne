@@ -522,7 +522,13 @@ namespace Engine {
                 process->failed_to_start = true;
                 MW_show_log("start core error occurred: " + process->errorString() + "\n");
             }
-            LOG_ERROR(QString("core process error %1: %2").arg(static_cast<int>(error)).arg(process->errorString()));
+            // Windows отвечает на TerminateProcess тем же, чем на падение, и Qt
+            // приносит это сюда как Crashed. В finished ниже это уже учтено, а
+            // здесь строка оставалась красной при каждой штатной остановке — и
+            // в поддержке читают первой именно её.
+            const bool askedToStop = process->asked_to_stop || Configs::dataManager->settingsRepo->prepare_exit;
+            Logging::Write(askedToStop && error == QProcess::Crashed ? Logging::Level::Info : Logging::Level::Error,
+                           QString("core process error %1: %2").arg(static_cast<int>(error)).arg(process->errorString()));
             // A start failing inside Restart() on Windows reports only here: stateChanged then still sees restarting.
             if (error == QProcess::FailedToStart) postExit(process->generation.load(), true, -1, coreSupervisorOneLine(process->errorString()));
         });

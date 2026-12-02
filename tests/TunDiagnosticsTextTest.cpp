@@ -7,8 +7,17 @@ using namespace Sys::WinTunDiag;
 namespace {
     // Все приговоры, кроме Ok. Список руками: добавив новый и забыв про него
     // здесь, видишь падение, а не молчаливо пустое окно у человека.
-    const QList<Verdict> kBad = {Verdict::DeviceLeftover, Verdict::DeviceUnloading, Verdict::DeviceDisabled, Verdict::NeedsRestart,
-                                 Verdict::ClassConfigBroken, Verdict::DriverMissing, Verdict::DriverDamaged};
+    const QList<Verdict> kBad = {Verdict::DeviceLeftover,     Verdict::DeviceUnloading, Verdict::DeviceDisabled,
+                                 Verdict::NeedsRestart,       Verdict::ClassConfigBroken, Verdict::DriverMissing,
+                                 Verdict::DriverDamaged,      Verdict::ForeignTunnelLeftover};
+
+    NetDevice device(const QString &service, const quint32 problem, const QString &description = {}) {
+        NetDevice d;
+        d.service = service;
+        d.problem = problem;
+        d.description = description;
+        return d;
+    }
 }
 
 class TunDiagnosticsTextTest : public QObject {
@@ -26,6 +35,44 @@ private slots:
             QVERIFY2(!text.contains(QStringLiteral("%1")), qPrintable(text));
             QVERIFY2(!text.contains(QStringLiteral("%2")), qPrintable(text));
         }
+    }
+
+    // Кнопка «убрать» сносит устройства, поэтому правило отбора должно быть
+    // узким: только чужой драйвер TAP и только неработающее устройство.
+    void brokenForeignTapAdaptersAreLeftovers() {
+        QVERIFY(IsForeignTunnelLeftover(device(QStringLiteral("tap0901"), kProblemDisabled, QStringLiteral("VeePN-TAP"))));
+        QVERIFY(IsForeignTunnelLeftover(device(QStringLiteral("TAP0901"), kProblemFailedInstall)));
+        QVERIFY(IsForeignTunnelLeftover(device(QStringLiteral("tapoas"), kProblemFailedLoad)));
+    }
+
+    // Рабочим чужим адаптером человек может пользоваться прямо сейчас.
+    void aWorkingForeignAdapterIsNotTouched() {
+        QVERIFY(!IsForeignTunnelLeftover(device(QStringLiteral("tap0901"), 0, QStringLiteral("VeePN-TAP"))));
+    }
+
+    void neitherOurOwnDriverNorAnythingElseCounts() {
+        QVERIFY(!IsForeignTunnelLeftover(device(QStringLiteral("Wintun"), kProblemDisabled)));
+        QVERIFY(!IsForeignTunnelLeftover(device(QStringLiteral("wireguard"), kProblemDisabled)));
+        QVERIFY(!IsForeignTunnelLeftover(device(QStringLiteral("Netwtw10"), kProblemDisabled)));
+        QVERIFY(!IsForeignTunnelLeftover(device(QStringLiteral("NdisWan"), kProblemFailedLoad)));
+        QVERIFY(!IsForeignTunnelLeftover(device(QString(), kProblemDisabled)));
+    }
+
+    // Находка не отменяет запуск: адаптеры мёртвые, и туннель может встать рядом.
+    void leftoversDoNotStopTheStart() {
+        QVERIFY(!BlocksStart(Verdict::ForeignTunnelLeftover));
+    }
+
+    // Итог снятия человек видит ровно этим текстом, и пустая строка означала бы
+    // окно без объяснения. Список руками — по той же причине, что и kBad.
+    void everyRemovalOutcomeSaysSomething() {
+        for (const RemovalResult result :
+             {RemovalResult::NoDeviceList, RemovalResult::Refused, RemovalResult::RightsRefused}) {
+            const QString text = RemovalText(result, QStringLiteral("3"));
+            QVERIFY2(!text.isEmpty(), qPrintable(QString::number(static_cast<int>(result))));
+            QVERIFY2(!text.contains(QStringLiteral("%1")), qPrintable(text));
+        }
+        QVERIFY(RemovalText(RemovalResult::Done).isEmpty());
     }
 
     void nothingToSayWhenNothingIsWrong() {

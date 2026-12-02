@@ -13314,6 +13314,26 @@ Release note:
         <translation>Файлы ядра</translation>
     </message>
     <message>
+        <source>Remove the leftovers?</source>
+        <translation>Убрать остатки?</translation>
+    </message>
+    <message>
+        <source>This removes %1 tunnel adapters that another VPN client left behind. They are not working now, so nothing else changes. Restart Windows afterwards and start the tunnel again.</source>
+        <translation>Будут убраны %1 туннельных адаптера, оставшихся от другого VPN-клиента. Сейчас они не работают, так что больше ничего не изменится. После этого перезагрузите Windows и включите туннель заново.</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Убрать</translation>
+    </message>
+    <message>
+        <source>Leftovers of other VPN clients</source>
+        <translation>Остатки других VPN-клиентов</translation>
+    </message>
+    <message>
+        <source>Done. Restart Windows and start the tunnel again.</source>
+        <translation>Готово. Перезагрузите Windows и включите туннель заново.</translation>
+    </message>
+    <message>
         <source>The core executable is missing. Antivirus software often quarantines it without asking.</source>
         <translation>Файл ядра отсутствует. Чаще всего его молча уносит в карантин антивирус.</translation>
     </message>
@@ -13630,12 +13650,28 @@ Release note:
         <translation>ядро завершилось с ошибкой</translation>
     </message>
     <message>
+        <source>Windows did not give out the list of network devices, so nothing was removed.</source>
+        <translation>Windows не отдала список сетевых устройств, поэтому ничего не убрано.</translation>
+    </message>
+    <message>
+        <source>Windows refused to remove the adapters. Remove them by hand in the device manager, under Network adapters.</source>
+        <translation>Windows отказалась убирать адаптеры. Уберите их вручную в диспетчере устройств, в разделе «Сетевые адаптеры».</translation>
+    </message>
+    <message>
+        <source>Removing adapters needs administrator rights, and the request was not confirmed.</source>
+        <translation>Для снятия адаптеров нужны права администратора, а запрос не подтвердили.</translation>
+    </message>
+    <message>
         <source>The tunnel adapter is left over from an earlier session, and Windows reports problem code %1 on it. The tunnel will try to take it over.</source>
         <translation>Адаптер туннеля остался от прошлого сеанса, и Windows сообщает о нём код %1. Туннель попробует забрать его себе.</translation>
     </message>
     <message>
         <source>Windows is still unloading the tunnel adapter of an earlier attempt (device problem code %1). Starting again only queues another device operation behind it, and those take minutes. Wait, or restart Windows.</source>
         <translation>Windows ещё выгружает адаптер туннеля от прошлой попытки (код устройства %1). Новый запуск только поставит в очередь за ним ещё одну операцию с устройством, а они идут минутами. Подождите или перезагрузите Windows.</translation>
+    </message>
+    <message>
+        <source>Another VPN client left %1 broken tunnel adapters behind: %2. They do nothing by themselves, but Windows sometimes refuses to set up a new adapter next to them. Remove them and restart Windows.</source>
+        <translation>Другой VPN-клиент оставил после себя неработающие туннельные адаптеры (%1): %2. Сами по себе они ничего не делают, но рядом с ними Windows иногда отказывается настраивать новый адаптер. Уберите их и перезагрузите Windows.</translation>
     </message>
     <message>
         <source>The tunnel adapter is disabled in the Windows device manager, so the tunnel cannot use it. Enable it there, or restart Windows.</source>

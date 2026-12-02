@@ -3,6 +3,8 @@
 #include <QFileInfo>
 #include <QObject>
 
+#include "3rdparty/WinCommander.hpp"
+
 #include <windows.h>
 #include <setupapi.h>
 #include <cfgmgr32.h>
@@ -16,6 +18,23 @@ namespace Sys::WinTunDiag {
         constexpr GUID kNetClassGuid = {0x4d36e972, 0xe325, 0x11ce, {0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18}};
 
         constexpr auto kWintunService = L"Wintun";
+
+        // Без прав администратора DIF_REMOVE отвечает отказом. Права просим
+        // один раз на всю пачку: отдельный запрос на каждое устройство человек
+        // подтверждал бы подряд пять раз и на третьем нажал бы «нет».
+        RemovalResult removeElevated(const QStringList &instanceIds) {
+            if (instanceIds.isEmpty()) return RemovalResult::Done;
+            QStringList commands;
+            for (const QString &id : instanceIds) {
+                // Кавычки внутри идентификатора невозможны, но убираем их на
+                // случай, если Windows однажды решит иначе: строка уходит в cmd.
+                commands.append(QStringLiteral("pnputil /remove-device \"%1\"").arg(QString(id).remove(QLatin1Char('"'))));
+            }
+            const auto code = WinCommander::runProcessElevated(QStringLiteral("cmd.exe"),
+                                                               {QStringLiteral("/c"), commands.join(QStringLiteral(" & "))},
+                                                               QString(), WinCommander::ShowHide, true);
+            return code == 0 ? RemovalResult::Done : RemovalResult::RightsRefused;
+        }
 
         constexpr int kPropertyChars = 512;
 
@@ -302,7 +321,62 @@ namespace Sys::WinTunDiag {
             settle(Verdict::DriverDamaged, driver.binaryPath, driver.signatureNote);
             return out;
         }
+        // Последним и слабейшим: это не поломка, а единственный оставшийся след.
+        // Мёртвые адаптеры чужого клиента туннель сами не держат, но сетевой
+        // стек после грубого удаления такого клиента бывает ровно в том
+        // состоянии, в котором новый адаптер уже не настраивается.
+        QStringList foreign;
+        for (const auto &device : devices) {
+            if (IsForeignTunnelLeftover(device)) {
+                foreign.append(device.description.isEmpty() ? device.instanceId : device.description);
+            }
+        }
+        if (!foreign.isEmpty()) {
+            settle(Verdict::ForeignTunnelLeftover, QString::number(foreign.size()), foreign.join(QStringLiteral(", ")));
+            return out;
+        }
         return out;
+    }
+
+    QList<NetDevice> ForeignTunnelLeftovers() {
+        QList<NetDevice> out;
+        for (const auto &device : NetDevices()) {
+            if (IsForeignTunnelLeftover(device)) out.append(device);
+        }
+        return out;
+    }
+
+    RemovalResult RemoveDevices(const QStringList &instanceIds) {
+        if (instanceIds.isEmpty()) return RemovalResult::Done;
+
+        HDEVINFO set = SetupDiGetClassDevsW(&kNetClassGuid, nullptr, nullptr, DIGCF_PRESENT);
+        if (set == INVALID_HANDLE_VALUE) return RemovalResult::NoDeviceList;
+
+        QStringList missed;
+        bool deniedRights = false;
+        SP_DEVINFO_DATA data{};
+        data.cbSize = sizeof(data);
+        for (DWORD index = 0; SetupDiEnumDeviceInfo(set, index, &data); ++index) {
+            wchar_t id[MAX_DEVICE_ID_LEN] = {};
+            if (!SetupDiGetDeviceInstanceIdW(set, &data, id, MAX_DEVICE_ID_LEN, nullptr)) continue;
+            const QString instance = QString::fromWCharArray(id);
+            bool wanted = false;
+            for (const QString &one : instanceIds) {
+                if (instance.compare(one, Qt::CaseInsensitive) == 0) {
+                    wanted = true;
+                    break;
+                }
+            }
+            if (!wanted) continue;
+            // Тот же путь, которым устройство убирает диспетчер устройств.
+            if (SetupDiCallClassInstaller(DIF_REMOVE, set, &data)) continue;
+            if (GetLastError() == ERROR_ACCESS_DENIED) deniedRights = true;
+            missed.append(instance);
+        }
+        SetupDiDestroyDeviceInfoList(set);
+
+        if (deniedRights) return removeElevated(missed);
+        return missed.isEmpty() ? RemovalResult::Done : RemovalResult::Refused;
     }
 
     QString DevicesReport() {

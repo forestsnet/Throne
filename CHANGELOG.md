@@ -1,3 +1,14 @@
+#### 1.4.20
+
+* Name the leftovers of another VPN client, and offer to remove them **1**
+* Stop calling a requested stop of the core a crash in the log **2**
+
+**1**:
+A report came in where the tunnel never started: seven attempts, every one of them ending in "configure tun interface: The device is not ready for use", with administrator rights in place, the driver present and signed, and no network filter running. The only thing out of place on that machine was three dead adapters of another VPN client, disabled, on the TAP driver it had left behind. The device census already collected them and the diagnosis still said nothing, because its checks look for our own adapter and a disabled foreign one is somebody's own choice. That is now the last and weakest verdict: when nothing else explains a refusal, the client names those adapters and says what they do. Diagnostics gained a check of its own for them with a button that removes them, and the rule behind the button is narrow on purpose — a network device on a TAP driver that carries a device problem code, which is to say one that is not working. A working adapter of another client is never touched, neither is our own driver, and the names are shown before anything goes. Removal takes the same path the device manager takes, directly when the client already holds the rights and otherwise with one elevation request for the whole batch instead of one per adapter.
+
+**2**:
+Windows answers TerminateProcess exactly as it answers a crash, and Qt brings that in as a crash. The handler that reports an exit learned to tell the two apart a while ago, the one that reports an error did not, so every stop the client itself asked for still printed "core process error 1: Process crashed" in red. That line is the first thing anyone opens a support log to read, and it sent this very investigation down the wrong road for a few minutes. A stop we asked for is logged as what it is now.
+
 #### 1.4.19
 
 * Ask for a subscription by the other path when the first one does not answer **1**

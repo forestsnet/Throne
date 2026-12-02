@@ -26,6 +26,33 @@ namespace Sys::WinTunDiag {
         }
     }
 
+    bool IsForeignTunnelLeftover(const NetDevice &device) {
+        // Только неработающее. Рабочий адаптер чужого клиента человек, возможно,
+        // и использует, и трогать его нельзя ни при каких находках.
+        if (device.problem == 0) return false;
+        // Только драйверы TAP. Зовутся они tap0901, tap0801, tapoas и так далее:
+        // клиенты пересобирают под своим именем один и тот же драйвер OpenVPN.
+        // Отдельной проверки на свой Wintun здесь нет намеренно — под это
+        // правило он не подходит, а недостижимая страховка в правиле, которое
+        // сносит устройства, выглядит защитой, не будучи ею.
+        return device.service.trimmed().toLower().startsWith(QLatin1String("tap"));
+    }
+
+    QString RemovalText(const RemovalResult result, const QString &first) {
+        switch (result) {
+            case RemovalResult::Done:
+                return {};
+            case RemovalResult::NoDeviceList:
+                return QObject::tr("Windows did not give out the list of network devices, so nothing was removed.");
+            case RemovalResult::Refused:
+                return QObject::tr("Windows refused to remove the adapters. Remove them by hand in the device manager, "
+                                   "under Network adapters.");
+            case RemovalResult::RightsRefused:
+                return QObject::tr("Removing adapters needs administrator rights, and the request was not confirmed.");
+        }
+        return {};
+    }
+
     QString HeadlineFor(const Verdict verdict, const QString &first, const QString &second) {
         switch (verdict) {
             case Verdict::Ok:
@@ -42,6 +69,14 @@ namespace Sys::WinTunDiag {
                                    "Starting again only queues another device operation behind it, and those take minutes. Wait, or "
                                    "restart Windows.")
                     .arg(first);
+            case Verdict::ForeignTunnelLeftover:
+                // Сами по себе эти адаптеры безвредны. Но сетевой стек после
+                // грубого удаления чужого клиента бывает ровно в том состоянии,
+                // в котором новый адаптер уже не настраивается, а это
+                // единственный след, который при этом видно.
+                return QObject::tr("Another VPN client left %1 broken tunnel adapters behind: %2. They do nothing by themselves, but "
+                                   "Windows sometimes refuses to set up a new adapter next to them. Remove them and restart Windows.")
+                    .arg(first, second);
             case Verdict::DeviceDisabled:
                 return QObject::tr("The tunnel adapter is disabled in the Windows device manager, so the tunnel cannot use it. Enable it "
                                    "there, or restart Windows.");
@@ -79,6 +114,7 @@ namespace Sys::WinTunDiag {
             case Verdict::DeviceLeftover:
             case Verdict::DriverMissing:
             case Verdict::DriverDamaged:
+            case Verdict::ForeignTunnelLeftover:
                 return false;
         }
         return false;
