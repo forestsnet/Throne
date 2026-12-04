@@ -57,5 +57,12 @@ namespace Configs
     // сами. Балансировщик провайдера держит по узлу на страну, и разрешать перед
     // подключением надо каждое имя, а не только первое.
     QStringList XrayConfigServerNames(const QJsonObject& root);
+
+    // Теги исходящих чужого конфига, по порядку и без повторов. Это имена, на
+    // которые человек может нацелить своё правило внутреннего слоя: proxy,
+    // direct, block у провайдера зовутся обычно именно так. Инфраструктурные
+    // исходящие остаются в списке намеренно — отправить трафик в блокирующий
+    // blackhole это осмысленный выбор.
+    QStringList XrayConfigOutboundTags(const QJsonObject& root);
     QStringList SingBoxConfigServerNames(const QJsonObject& root);
 } // namespace Configs

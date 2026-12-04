@@ -109,6 +109,21 @@ namespace Configs
         });
     }
 
+    QStringList XrayConfigOutboundTags(const QJsonObject& root)
+    {
+        QStringList tags;
+        for (const auto& item : xrayAgreed(root, "outbounds").toArray())
+        {
+            if (!item.isObject()) continue;
+            // Тег читаем согласованным написанием: конфиг мог прийти с Tag или
+            // TAG, и спорящие написания — это неизвестность, а не имя.
+            const auto tag = xrayAgreed(item.toObject(), "tag").toString().trimmed();
+            if (tag.isEmpty() || tags.contains(tag)) continue;
+            tags << tag;
+        }
+        return tags;
+    }
+
     QStringList SingBoxConfigServerNames(const QJsonObject& root)
     {
         return gatherServerNames(root["outbounds"].toArray(), [](const QJsonObject& o) -> QString {

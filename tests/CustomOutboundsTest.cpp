@@ -22,6 +22,28 @@ private:
     }
 
 private slots:
+    // Теги чужого конфига — это список, из которого человек выбирает цель для
+    // правила внутреннего слоя. Форма взята у живой подписки FlexibleVPN.
+    void theTagsOfAProviderConfigAreListedInOrder() {
+        QCOMPARE(XrayConfigOutboundTags(parse(
+                     "{'outbounds':["
+                     "{'protocol':'vless','tag':'proxy'},"
+                     "{'protocol':'freedom','tag':'direct'},"
+                     "{'protocol':'blackhole','tag':'block'},"
+                     "{'protocol':'dns','tag':'dns-out'}]}")),
+                 QStringList({QStringLiteral("proxy"), QStringLiteral("direct"), QStringLiteral("block"),
+                              QStringLiteral("dns-out")}));
+    }
+
+    void outboundsWithoutTagsOrWithRepeatsGiveACleanList() {
+        QCOMPARE(XrayConfigOutboundTags(parse(
+                     "{'outbounds':[{'protocol':'vless'},{'protocol':'vless','tag':'a'},"
+                     "{'protocol':'freedom','tag':'a'},{'protocol':'freedom','tag':'  '}]}")),
+                 QStringList({QStringLiteral("a")}));
+        QVERIFY(XrayConfigOutboundTags(parse("{'outbounds':[]}")).isEmpty());
+        QVERIFY(XrayConfigOutboundTags(parse("{}")).isEmpty());
+    }
+
     // Профиль-балансировщик провайдера — это один конфиг с узлом на страну, и
     // разрешать до подъёма туннеля надо каждое имя, а не первое.
     void everyNodeOfABalancerIsListed() {

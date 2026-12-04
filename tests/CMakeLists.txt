@@ -201,3 +201,12 @@ target_include_directories(FullConfigShapeTest PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(FullConfigShapeTest PRIVATE Qt6::Test)
 
 add_test(NAME FullConfigShapeTest COMMAND FullConfigShapeTest)
+
+qt_add_executable(XrayRuleTranslateTest
+        XrayRuleTranslateTest.cpp
+        ../src/configs/XrayRuleTranslate.cpp
+)
+target_include_directories(XrayRuleTranslateTest PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(XrayRuleTranslateTest PRIVATE Qt6::Test)
+
+add_test(NAME XrayRuleTranslateTest COMMAND XrayRuleTranslateTest)

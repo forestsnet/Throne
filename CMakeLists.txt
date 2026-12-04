@@ -752,6 +752,8 @@ set(PROJECT_SOURCES
         include/global/DnsAutoSelect.hpp
         include/global/DirectDnsProbe.hpp
         include/global/DirectDnsSelection.hpp
+        include/configs/XrayRuleTranslate.hpp
+        src/configs/XrayRuleTranslate.cpp
         include/configs/XrayDnsStrip.hpp
         include/configs/TunIPv6Policy.hpp
         include/configs/common/utils.h
