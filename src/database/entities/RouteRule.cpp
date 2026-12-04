@@ -209,6 +209,7 @@ namespace Configs {
                     return s.isEmpty() || s.first().isEmpty();
                 }
             case text:
+                if (attr == QStringLiteral("inner_outbound")) return rule.innerOutboundTag.isEmpty();
                 if (attr == QStringLiteral("override_address")) return rule.override_address.isEmpty();
                 // 0 is the core's "unset"; any other text keeps its tab, or a bad value would be hidden with it.
                 if (attr == QStringLiteral("override_port"))
@@ -247,6 +248,7 @@ namespace Configs {
         else if (attr == QStringLiteral("outbound")) outboundID = directID;
         else if (attr == QStringLiteral("method")) rejectMethod.clear();
         else if (attr == QStringLiteral("no_drop")) no_drop = false;
+        else if (attr == QStringLiteral("inner_outbound")) innerOutboundTag.clear();
         else if (attr == QStringLiteral("override_address")) override_address.clear();
         else if (attr == QStringLiteral("override_port")) override_port.clear();
         else if (attr == QStringLiteral("tls_fragment")) tls_fragment = false;
@@ -295,6 +297,7 @@ namespace Configs {
             "invert",
             "action",
             "outbound",
+            "inner_outbound",
             "override_address",
             "override_port",
             "tls_fragment",
@@ -391,6 +394,10 @@ namespace Configs {
         if (fieldName == "strategy")
         {
             return {strategy};
+        }
+        if (fieldName == "inner_outbound")
+        {
+            return {innerOutboundTag};
         }
         if (fieldName == "override_address")
         {
@@ -569,6 +576,10 @@ namespace Configs {
         {
             no_drop = scalar=="true";
         }
+        if (fieldName == "inner_outbound")
+        {
+            innerOutboundTag = scalar.trimmed();
+        }
         if (fieldName == "override_address")
         {
             override_address = scalar;
@@ -743,6 +754,7 @@ namespace Configs {
             static const QStringList routeLike = {"route", "route-options", "bypass"};
             static const QHash<QString, QStringList> scopes = {
                 {"outbound", {"route", "bypass"}},
+                {"inner_outbound", {"route"}},
                 {"override_address", routeLike},
                 {"override_port", routeLike},
                 {"tls_fragment", routeLike},
@@ -873,6 +885,29 @@ namespace Configs {
         using Validation::Severity;
         QList<RuleIssue> out;
         if (type == endpointPreferredBy) return out;
+
+        // Правило, нацеленное внутрь чужого конфига, исполняет Xray, а он умеет
+        // не всё. Сказать об этом в редакторе дешевле, чем дать человеку искать
+        // причину в журнале после запуска.
+        if (!innerOutboundTag.trimmed().isEmpty()) {
+            if (!process_name.isEmpty() || !process_path.isEmpty() || !process_path_regex.isEmpty() ||
+                !package_name.isEmpty()) {
+                out << RuleIssue{Severity::Warning, "inner_outbound",
+                                 QCoreApplication::translate(
+                                     "Validation",
+                                     "A rule aimed inside the provider's config cannot match a process: Xray has no "
+                                     "notion of one, and the rule will not be applied."),
+                                 {}, {}};
+            }
+            if (!rule_set.isEmpty()) {
+                out << RuleIssue{Severity::Warning, "inner_outbound",
+                                 QCoreApplication::translate(
+                                     "Validation",
+                                     "Rule sets reach inside the provider's config only where geoip.dat and "
+                                     "geosite.dat are installed: it reads those instead of .srs files."),
+                                 {}, {}};
+            }
+        }
         const QString act = effective_action();
         const auto& scopes = routeRuleActionScopes();
         const auto applies = [&](const QString& attr) {

@@ -17165,6 +17165,14 @@ Paste the link your provider gave you and the servers will appear here.</source>
         <translation>Неизвестный набор правил. Используйте встроенное имя, например geosite-google, или http(s) URL бинарного файла .srs.</translation>
     </message>
     <message>
+        <source>A rule aimed inside the provider&apos;s config cannot match a process: Xray has no notion of one, and the rule will not be applied.</source>
+        <translation>Правило, нацеленное внутрь конфига провайдера, не может отбирать по процессу: Xray имён процессов не знает, и правило применено не будет.</translation>
+    </message>
+    <message>
+        <source>Rule sets reach inside the provider&apos;s config only where geoip.dat and geosite.dat are installed: it reads those instead of .srs files.</source>
+        <translation>Наборы правил доходят внутрь конфига провайдера только там, где установлены geoip.dat и geosite.dat: он читает их вместо файлов .srs.</translation>
+    </message>
+    <message>
         <source>A route-options rule cannot turn on both tls_fragment and tls_record_fragment. Keep one, or use a route rule, which accepts both.</source>
         <translation>Правило route-options не может одновременно включать tls_fragment и tls_record_fragment. Оставьте один из них или используйте правило route, которое принимает оба.</translation>
     </message>
