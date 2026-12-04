@@ -183,6 +183,8 @@ set(PROJECT_SOURCES
         src/configs/sub/ProviderPolicy.cpp
         include/configs/sub/SubscriptionHost.hpp
         src/configs/sub/SubscriptionHost.cpp
+        include/configs/sub/FullConfigShape.hpp
+        src/configs/sub/FullConfigShape.cpp
         src/configs/sub/SubscriptionUsage.cpp
         include/configs/sub/SubscriptionScan.hpp
         include/configs/sub/SubscriptionParser.hpp

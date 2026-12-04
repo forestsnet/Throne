@@ -192,3 +192,12 @@ target_include_directories(ExitLookupPlanTest PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(ExitLookupPlanTest PRIVATE Qt6::Test Qt6::Network)
 
 add_test(NAME ExitLookupPlanTest COMMAND ExitLookupPlanTest)
+
+qt_add_executable(FullConfigShapeTest
+        FullConfigShapeTest.cpp
+        ../src/configs/sub/FullConfigShape.cpp
+)
+target_include_directories(FullConfigShapeTest PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(FullConfigShapeTest PRIVATE Qt6::Test)
+
+add_test(NAME FullConfigShapeTest COMMAND FullConfigShapeTest)

@@ -1,5 +1,7 @@
 #include "include/configs/sub/SubscriptionParser.hpp"
 
+#include "include/configs/sub/FullConfigShape.hpp"
+
 #include "include/configs/ParseDiagnostics.h"
 #include "include/configs/common/OutboundFactory.h"
 #include "include/configs/common/utils.h"
@@ -38,6 +40,8 @@ namespace Subscription {
         };
 
         enum class XraySubType {
+            // Объект с собственной маршрутизацией: исполняется целиком.
+            fullConfigObject,
             outboundInJson,
             outboundJsonArray,
             outboundObject,
@@ -338,7 +342,12 @@ namespace Subscription {
                 const auto obj = doc.object();
                 if (obj.contains("outbounds")) {
                     for (const auto &item : obj["outbounds"].toArray()) {
-                        if (item.isObject() && item.toObject().contains("protocol")) return XraySubType::outboundInJson;
+                        if (item.isObject() && item.toObject().contains("protocol")) {
+                            // Набор исходящих и готовый конфиг отличаются не
+                            // ключом, а содержимым: разбор см. в предикате.
+                            return Subscription::LooksLikeXrayFullConfig(obj) ? XraySubType::fullConfigObject
+                                                                              : XraySubType::outboundInJson;
+                        }
                     }
                 }
                 if (obj.contains("protocol")) return XraySubType::outboundObject;
@@ -654,6 +663,8 @@ namespace Subscription {
             void json(const QJsonDocument &doc, std::string_view text);
             void singBox(const QJsonDocument &doc, SingBoxSubType type);
             void xray(const QJsonDocument &doc, XraySubType type);
+            // Один готовый конфиг Xray — профилем, как есть.
+            void xrayFullConfig(QJsonObject cfg, int index);
             void xrayOutbound(const QJsonObject &out, int index);
             void sip008(const QJsonDocument &doc);
             void clash(std::string_view text);
@@ -819,15 +830,17 @@ namespace Subscription {
                     if (!c.isObject()) continue;
                     auto cfg = c.toObject();
                     if (!cfg.contains("outbounds")) continue;
-                    // Throne injects its own bridge inbound; the bundled ones only risk port-bind conflicts.
-                    cfg.remove("inbounds");
-                    auto ent = Configs::ProfilesRepo::NewProfile("custom");
-                    ent->Custom()->type = Configs::Custom::CustomXrayFullConfig;
-                    ent->Custom()->config = QJsonObject2QString(cfg, false);
-                    const auto remarks = cfg["remarks"].toString();
-                    if (!remarks.isEmpty()) ent->Custom()->name = remarks;
-                    accept(ent, true, {}, [&] { return xrayConfigSource(remarks, index); });
+                    xrayFullConfig(cfg, index);
                 }
+                return;
+            }
+
+            // Тот же конфиг, присланный одиночным объектом. Раньше от него
+            // оставались только серверы: routing, dns и балансировщики
+            // выбрасывались молча, и человек месяц искал, почему его правила
+            // не действуют.
+            if (type == XraySubType::fullConfigObject) {
+                xrayFullConfig(doc.object(), 1);
                 return;
             }
 
@@ -845,6 +858,17 @@ namespace Subscription {
                 if (!o.isObject()) continue;
                 xrayOutbound(o.toObject(), index);
             }
+        }
+
+        void Parser::xrayFullConfig(QJsonObject cfg, const int index) {
+            // Throne injects its own bridge inbound; the bundled ones only risk port-bind conflicts.
+            cfg.remove("inbounds");
+            auto ent = Configs::ProfilesRepo::NewProfile("custom");
+            ent->Custom()->type = Configs::Custom::CustomXrayFullConfig;
+            ent->Custom()->config = QJsonObject2QString(cfg, false);
+            const auto remarks = cfg["remarks"].toString();
+            if (!remarks.isEmpty()) ent->Custom()->name = remarks;
+            accept(ent, true, {}, [&] { return xrayConfigSource(remarks, index); });
         }
 
         void Parser::xrayOutbound(const QJsonObject &out, int index) {
