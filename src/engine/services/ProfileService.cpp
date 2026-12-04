@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "include/configs/ParseDiagnostics.h"
+#include "include/configs/sub/ProviderPolicy.hpp"
 #include "include/database/DatabaseManager.h"
 #include "include/database/GroupsRepo.h"
 #include "include/database/ProfilesRepo.h"
@@ -184,8 +185,22 @@ namespace Engine::ProfileService {
         return static_cast<int>(ents.size());
     }
 
+    std::optional<ServiceError> CheckConfigRead(int profileId) {
+        ENGINE_CHECK_MAIN_THREAD();
+        const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
+        if (profile == nullptr || profile->outbound == nullptr) {
+            return ServiceError{404, QStringLiteral("not_found"), QStringLiteral("Unknown profile %1").arg(profileId)};
+        }
+        if (Subscription::PolicyHidesConfig(profile->gid)) {
+            return ServiceError{403, QStringLiteral("hidden"),
+                                QStringLiteral("The provider has hidden the configuration of this subscription")};
+        }
+        return std::nullopt;
+    }
+
     std::optional<ProfileConfig> ReadConfig(int profileId) {
         ENGINE_CHECK_MAIN_THREAD();
+        if (CheckConfigRead(profileId)) return std::nullopt;
         const auto profile = Configs::dataManager->profilesRepo->GetProfile(profileId);
         if (profile == nullptr || profile->outbound == nullptr) return std::nullopt;
         ProfileConfig config;

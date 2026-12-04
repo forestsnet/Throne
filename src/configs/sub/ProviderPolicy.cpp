@@ -235,6 +235,7 @@ namespace Subscription {
     namespace {
         ProviderPolicy g_active;
         int g_activeGid = -1;
+        std::function<ProviderPolicy(int)> g_storedLookup;
 
         // Ограничение действует, только если панель прислала его как true.
         bool on(const std::optional<bool> &flag) { return flag.has_value() && flag.value(); }
@@ -261,8 +262,27 @@ namespace Subscription {
         return gid >= 0 && gid == g_activeGid && on(g_active.pin);
     }
 
+    void SetStoredPolicyLookup(std::function<ProviderPolicy(int)> lookup) {
+        g_storedLookup = std::move(lookup);
+    }
+
+    namespace {
+        // Политика группы: сохранённая, если читать её есть чем, иначе активная.
+        // Без чтения из базы (headless, тесты) поведение прежнее.
+        ProviderPolicy policyOfGroup(int gid) {
+            if (g_storedLookup) return g_storedLookup(gid);
+            return gid == g_activeGid ? g_active : ProviderPolicy{};
+        }
+    } // namespace
+
     bool PolicyHidesConfig(int gid) {
-        if (gid < 0 || gid != g_activeGid) return false;
-        return on(g_active.hideSettings) || on(g_active.hideUrl);
+        if (gid < 0) return false;
+        const auto policy = policyOfGroup(gid);
+        return on(policy.hideSettings) || on(policy.hideUrl);
+    }
+
+    bool PolicyHidesUrlOf(int gid) {
+        if (gid < 0) return false;
+        return on(policyOfGroup(gid).hideUrl);
     }
 }

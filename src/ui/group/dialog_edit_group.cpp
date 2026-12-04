@@ -80,7 +80,7 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
         connect(dialog, &QDialog::finished, dialog, &QDialog::deleteLater);
         dialog->open();
     });
-    if (Subscription::PolicyHidesUrl() && !ent->url.isEmpty()) {
+    if (Subscription::PolicyHidesUrlOf(ent->id) && !ent->url.isEmpty()) {
         // Провайдер просит не показывать ссылку. Поле остаётся видимым, чтобы
         // пользователь понимал, что подписка есть, но значение скрыто и не правится.
         ui->url->setText(QString("\u2022").repeated(16));
@@ -245,6 +245,16 @@ DialogEditGroup::DialogEditGroup(const std::shared_ptr<Configs::Group> &ent, QWi
     };
     form->bind(ui->front_proxy, proxyRule(ui->front_proxy, ui->front_proxy->currentText())).raw();
     form->bind(ui->landing_proxy, proxyRule(ui->landing_proxy, ui->landing_proxy->currentText())).raw();
+
+    if (Subscription::PolicyHidesConfig(ent->id)) {
+        // Кнопки выдают ссылки всех профилей группы целиком, то есть ровно те
+        // ключи, которые провайдер просил не показывать. Замок на них не
+        // снимается остановкой профиля.
+        for (auto *button : {ui->copy_links, ui->copy_links_nkr}) {
+            button->setEnabled(false);
+            button->setToolTip(tr("The provider has hidden the configuration of this subscription."));
+        }
+    }
 
     connect(ui->copy_links, &QPushButton::clicked, this, [=] {
         QStringList links;

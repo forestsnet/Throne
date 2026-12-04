@@ -93,6 +93,15 @@ namespace Configs {
     void initDB(const std::string& dbPath) {
         dataManager = new DatabaseManager(dbPath);
 
+        // Учётные данные группы закрыты её собственной политикой, а не тем,
+        // запущен ли сейчас её профиль: иначе замок снимался бы нажатием
+        // «отключить». Слой политики базы не знает, поэтому чтение даём ему мы.
+        Subscription::SetStoredPolicyLookup([](const int gid) {
+            const auto group = dataManager->groupsRepo->GetGroup(gid);
+            if (group == nullptr) return Subscription::ProviderPolicy{};
+            return Subscription::DeserializeProviderPolicy(group->provider_policy_json);
+        });
+
         if (dataManager->groupsRepo->GetAllGroupIds().empty()) {
             auto defaultGroup = GroupsRepo::NewGroup();
             defaultGroup->name = QObject::tr("Default");

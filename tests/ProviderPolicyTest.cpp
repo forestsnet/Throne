@@ -213,6 +213,51 @@ private slots:
         QVERIFY(!PolicyBlocksDeletion(7));
     }
 
+    // Кроме учётных данных. Замок, который снимается нажатием «отключить», —
+    // не замок: UUID, ключ Reality и адрес узла лежали бы в редакторе профиля
+    // через секунду после остановки.
+    void stoppingProfileDoesNotOpenTheCredentials() {
+        ProviderPolicy stored;
+        stored.hideSettings = true;
+        SetStoredPolicyLookup([stored](const int gid) { return gid == 7 ? stored : ProviderPolicy{}; });
+
+        ClearActiveProviderPolicy();   // ничего не запущено
+        QVERIFY(PolicyHidesConfig(7));
+        QVERIFY(!PolicyHidesConfig(8));   // чужая подписка остаётся открытой
+
+        // Настройки и маршрутизация по-прежнему отпираются остановкой.
+        QVERIFY(!PolicyHidesSettings());
+
+        SetStoredPolicyLookup({});
+    }
+
+    // Ссылка подписки закрыта так же: в ней те же учётные данные.
+    void theSubscriptionUrlStaysHiddenAfterStopping() {
+        ProviderPolicy stored;
+        stored.hideUrl = true;
+        SetStoredPolicyLookup([stored](const int gid) { return gid == 7 ? stored : ProviderPolicy{}; });
+
+        ClearActiveProviderPolicy();
+        QVERIFY(PolicyHidesUrlOf(7));
+        QVERIFY(!PolicyHidesUrlOf(8));
+        QVERIFY(!PolicyHidesUrlOf(-1));
+
+        SetStoredPolicyLookup({});
+    }
+
+    // Без чтения из базы (headless, тесты) остаётся прежнее поведение по
+    // активной политике, иначе ограничение исчезло бы совсем.
+    void withoutAStoredLookupTheActiveOneStillCounts() {
+        SetStoredPolicyLookup({});
+        ProviderPolicy p;
+        p.hideSettings = true;
+        SetActiveProviderPolicy(p, 7);
+        QVERIFY(PolicyHidesConfig(7));
+        QVERIFY(!PolicyHidesConfig(8));
+        ClearActiveProviderPolicy();
+        QVERIFY(!PolicyHidesConfig(7));
+    }
+
     // Адрес подписки приезжает тем же путём, что и всё остальное, и доезжает до
     // базы внутри политики: отдельного столбца у зеркал нет.
     void subscriptionAddressHeadersParsedAndKept() {

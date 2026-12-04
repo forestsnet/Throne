@@ -35,7 +35,11 @@ namespace Engine::ProfileService {
         QString notEditable;
     };
 
-    // Main thread. nullopt for an unknown profile.
+    // Main thread. Why ReadConfig would refuse: unknown, or the provider hides the configuration of its group. The
+    // provider's lock holds whether or not the profile runs: the whole point of it is that the keys stay unreadable.
+    std::optional<ServiceError> CheckConfigRead(int profileId);
+
+    // Main thread. nullopt for an unknown profile or one CheckConfigRead refuses.
     std::optional<ProfileConfig> ReadConfig(int profileId);
 
     // Main thread. Why ApplyConfig would refuse the profile itself: unknown, editable only in the window, or open in its editor.

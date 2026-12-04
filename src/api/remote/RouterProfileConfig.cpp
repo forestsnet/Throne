@@ -16,6 +16,11 @@ namespace RemoteApi::RouterProfileConfigImpl {
 
 namespace RemoteApi {
     void Router::getProfileConfig(const Request &, const Responder &respond, int id) {
+        // Ответ несёт конфигурацию целиком, поэтому закрыт той же политикой, что и редактор в окне.
+        if (const auto refused = Engine::ProfileService::CheckConfigRead(id)) {
+            respond(serviceError(*refused));
+            return;
+        }
         const auto config = Engine::ProfileService::ReadConfig(id);
         if (!config) {
             respond(notFound(QStringLiteral("Unknown profile %1").arg(id)));
