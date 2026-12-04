@@ -7,6 +7,7 @@
 #include "include/configs/TunIPv6Policy.hpp"
 #include "include/configs/generate.h"
 #include "include/configs/sub/ProviderPolicy.hpp"
+#include "include/configs/sub/FullConfigShape.hpp"
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
 #include "include/configs/common/utils.h"
@@ -1893,6 +1894,38 @@ namespace Configs {
                         userXrayConfig["routing"] = routing;
                         MW_show_log(QString("[Routing] %1 own rule(s) placed ahead of the provider's %2 inside the "
                                             "custom Xray config").arg(ours).arg(inner.size() - ours));
+                    }
+                }
+
+                // Трафик приходит на наш мост, а не на вход провайдера, поэтому
+                // его правило, суженное своим inboundTag, не совпадёт никогда и
+                // написанное им «всё с моих входов — в proxy» молча умрёт.
+                // Дописываем мост там, где гадать не о чем, и говорим вслух про
+                // остальные. Обязательно до того, как мост встанет в inbounds:
+                // после этого он сам окажется «пользовательским входом», и ни
+                // одно правило провайдера не совпало бы с их набором.
+                if (const int widened = Subscription::WidenInboundScopeToBridge(
+                        userXrayConfig, tags::xrayFullConfigIn); widened > 0 && !ctx.forTest) {
+                    MW_show_log(QString("[Routing] %1 rule(s) of the custom Xray config covered every inbound of "
+                                        "its own, so they now cover ours too").arg(widened));
+                }
+                if (!ctx.forTest) {
+                    int scoped = 0;
+                    for (const auto &rule : userXrayConfig["routing"].toObject()["rules"].toArray()) {
+                        const auto tagsValue = rule.toObject().value("inboundTag");
+                        const QJsonArray scopedTo = tagsValue.isString() ? QJsonArray{tagsValue}
+                                                                         : tagsValue.toArray();
+                        if (scopedTo.isEmpty()) continue;
+                        bool reachesUs = false;
+                        for (const auto &tag : scopedTo) {
+                            if (tag.toString() == QString(tags::xrayFullConfigIn)) reachesUs = true;
+                        }
+                        if (!reachesUs) ++scoped;
+                    }
+                    if (scoped > 0) {
+                        MW_show_log(QString("[Routing] %1 rule(s) of the custom Xray config are scoped to inbounds "
+                                            "of its own that carry no traffic here, so they never match")
+                                        .arg(scoped));
                     }
                 }
 

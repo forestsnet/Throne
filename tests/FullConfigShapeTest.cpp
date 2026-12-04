@@ -1,3 +1,4 @@
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
@@ -111,6 +112,88 @@ private slots:
     void aLoneOutboundIsNotAConfig() {
         QVERIFY(!LooksLikeXrayFullConfig(parse(
             "{'protocol':'vless','tag':'a','settings':{'vnext':[{'address':'a.example.com','port':443}]}}")));
+    }
+
+    // Правило на все пользовательские входы разом: автор их не различает,
+    // значит наш мост для него такой же вход, и правило обязано его увидеть.
+    void aRuleOnEveryUserInboundGetsTheBridge() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'},"
+                            "{'tag':'http','protocol':'http'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['socks-in','http'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 1);
+        const auto scope = config["routing"].toObject()["rules"].toArray()[0]
+                               .toObject()["inboundTag"].toArray();
+        QCOMPARE(scope.size(), 3);
+        QCOMPARE(scope[2].toString(), QStringLiteral("throne-bridge"));
+    }
+
+    // Часть входов — своя мысль у автора. За него не выбираем.
+    void aRuleOnSomeInboundsIsLeftAlone() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'},"
+                            "{'tag':'http','protocol':'http'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['socks-in'],'outboundTag':'proxy'},"
+                            "{'inboundTag':['http'],'outboundTag':'direct'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 0);
+    }
+
+    // Вход API трафик не принимает, и требовать его в правиле незачем.
+    void theApiInboundDoesNotCount() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'},"
+                            "{'tag':'api-in','protocol':'dokodemo-door'}],"
+                            "'api':{'tag':'api-in','services':['StatsService']},"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['socks-in'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 1);
+    }
+
+    // Правило на вход, которого в конфиге нет: дописывать мост не к чему, и
+    // его собственный смысл нам неизвестен.
+    void aRuleOnAnInboundThatDoesNotExistIsLeftAlone() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['dns-inbound'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 0);
+    }
+
+    // Правило без inboundTag и так видит весь трафик, трогать нечего.
+    void anUnscopedRuleIsLeftAlone() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'domain':['example.com'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 0);
+    }
+
+    // Второй проход по уже расширенному конфигу ничего не меняет: сборка
+    // запускается и для проверки, и для туннеля, по одному и тому же объекту.
+    void wideningTwiceChangesNothing() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['socks-in'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 1);
+        const auto once = QJsonDocument(config).toJson(QJsonDocument::Compact);
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 0);
+        QCOMPARE(QJsonDocument(config).toJson(QJsonDocument::Compact), once);
+    }
+
+    // Без входов у конфига нет и пользовательских входов: сравнивать не с чем,
+    // и правило остаётся как есть.
+    void withoutInboundsNothingIsWidened() {
+        auto config = parse("{'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':['socks-in'],'outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 0);
+    }
+
+    // Строка вместо массива — Xray её принимает, значит принимаем и мы.
+    void aScopeWrittenAsAStringIsUnderstood() {
+        auto config = parse("{'inbounds':[{'tag':'socks-in','protocol':'socks'}],"
+                            "'outbounds':[{'tag':'proxy'}],"
+                            "'routing':{'rules':[{'inboundTag':'socks-in','outboundTag':'proxy'}]}}");
+        QCOMPARE(WidenInboundScopeToBridge(config, "throne-bridge"), 1);
+        const auto scope = config["routing"].toObject()["rules"].toArray()[0]
+                               .toObject()["inboundTag"].toArray();
+        QCOMPARE(scope.size(), 2);
     }
 };
 
