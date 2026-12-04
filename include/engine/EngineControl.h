@@ -71,6 +71,10 @@ namespace Engine {
 
         virtual void queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) = 0;
 
+        // Measures the live connection instead of a profile: whichever member of a selector carries traffic is the one
+        // measured. Unattended, like runTests. False when nothing runs or a session already holds the test lock.
+        virtual bool runCurrentSpeedTest(const std::function<void()> &onFinished) = 0;
+
         // Asks the core to stop and returns without waiting for the session to wind down; blocks on an RPC, so never on the main thread.
         virtual void stopTests() = 0;
 

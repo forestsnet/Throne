@@ -5,6 +5,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPointer>
+#include <QPushButton>
 #include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -14,6 +15,7 @@
 #include "include/global/Configs.hpp"
 #include "include/ui/fsnt/FsntTheme.hpp"
 #include "include/ui/fsnt/PowerButton.h"
+#include "include/ui/fsnt/SpeedProbe.hpp"
 #include "include/ui/fsnt/Transport.hpp"
 #include "include/engine/EngineHost.h"
 #include "include/engine/connection/ConnectionManager.h"
@@ -74,6 +76,26 @@ ConnectPanel::ConnectPanel(QWidget *parent) : QWidget(parent) {
     m_transport->setObjectName("fsntSubMeta");
     m_transport->setAlignment(Qt::AlignCenter);
     layout->addWidget(m_transport);
+
+    m_speedResult = new QLabel(this);
+    m_speedResult->setObjectName("fsntSubMeta");
+    m_speedResult->setAlignment(Qt::AlignCenter);
+    m_speedResult->setWordWrap(true);
+    m_speedResult->hide();
+    layout->addWidget(m_speedResult);
+
+    m_speedButton = new QPushButton(tr("Measure the speed"), this);
+    m_speedButton->setObjectName("fsntLinkButton");
+    m_speedButton->setCursor(Qt::PointingHandCursor);
+    m_speedButton->setToolTip(tr("The measurement pumps real traffic through the server for a few "
+                                 "seconds, and your provider counts it against the subscription."));
+    connect(m_speedButton, &QPushButton::clicked, this, &ConnectPanel::startSpeedTest);
+
+    auto *speedRow = new QHBoxLayout;
+    speedRow->addStretch();
+    speedRow->addWidget(m_speedButton);
+    speedRow->addStretch();
+    layout->addLayout(speedRow);
 
     layout->addStretch();
 
@@ -483,8 +505,63 @@ void ConnectPanel::refresh() {
     if (choice.id >= 0 && choice.automatic) line += " · " + tr("chosen automatically");
     m_transport->setText(line);
 
+    syncSpeedRow(connected);
+
     // Шлём на каждом обновлении, а не только при смене: конструктор панели
     // вызывает refresh() раньше, чем окно успевает подключиться к сигналу.
     // Зацикливания нет — selectProfile выходит сразу, если строка уже текущая.
     if (choice.id >= 0) emit profileResolved(choice.id);
+}
+
+void ConnectPanel::syncSpeedRow(const bool connected) {
+    if (m_speedButton == nullptr) return;
+    // Мерить можно только живое подключение: ядро меряет тот выход, по которому
+    // идёт трафик, а на отключённом его нет.
+    m_speedButton->setVisible(connected);
+    m_speedButton->setEnabled(connected && !m_measuring);
+    m_speedButton->setText(m_measuring ? tr("Measuring\u2026") : tr("Measure the speed"));
+    if (!connected && m_speedResult != nullptr) {
+        // Прошлый замер относился к прошлому подключению, и показывать его
+        // рядом с другим сервером значило бы врать.
+        m_speedResult->clear();
+        m_speedResult->hide();
+    }
+}
+
+void ConnectPanel::startSpeedTest() {
+    if (m_measuring) return;
+    m_measuring = true;
+    syncSpeedRow(true);
+    if (m_speedResult != nullptr) {
+        m_speedResult->clear();
+        m_speedResult->hide();
+    }
+
+    // QPointer: замер живёт в движке и переживёт панель, если окно закроют.
+    const auto started = Fsnt::MeasureCurrentSpeed([self = QPointer(this)](const Fsnt::SpeedResult &result) {
+        if (self.isNull()) return;
+        self->m_measuring = false;
+        self->syncSpeedRow(ConnectPanel::isConnected());
+        if (self->m_speedResult == nullptr) return;
+        QString text = result.error;
+        if (text.isEmpty()) {
+            QStringList parts;
+            if (!result.download.isEmpty()) parts << tr("down %1").arg(result.download);
+            if (!result.upload.isEmpty()) parts << tr("up %1").arg(result.upload);
+            text = parts.join(QStringLiteral(" \u00b7 "));
+        }
+        self->m_speedResult->setText(text);
+        self->m_speedResult->setVisible(!text.isEmpty());
+    });
+
+    if (!started) {
+        m_measuring = false;
+        syncSpeedRow(isConnected());
+        if (m_speedResult != nullptr) {
+            // Отказ на старте — это либо чужой замер в работе, либо туннель уже
+            // лёг. Разбирать который именно незачем: ответ один — повторить.
+            m_speedResult->setText(tr("Another measurement is running. Try again in a moment."));
+            m_speedResult->show();
+        }
+    }
 }

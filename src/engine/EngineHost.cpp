@@ -477,6 +477,10 @@ namespace Engine {
         m_tests->queueUrlTests(profileIds, onFinished, false);
     }
 
+    bool EngineHost::runCurrentSpeedTest(const std::function<void()> &onFinished) {
+        return m_tests->runSpeedTests({}, true, onFinished, false);
+    }
+
     void EngineHost::stopTests() {
         m_tests->stop();
     }

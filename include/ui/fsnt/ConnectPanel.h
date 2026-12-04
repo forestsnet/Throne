@@ -7,6 +7,7 @@
 
 class PowerButton;
 class QLabel;
+class QPushButton;
 class QTimer;
 
 // Правая панель: состояние подключения, таймер, кнопка и текущий сервер.
@@ -68,6 +69,11 @@ private:
     void onButtonClicked();
     // Что делать, когда прав на туннель не дали.
     void offerWayWithoutRights(int profileId);
+    // Замер скорости текущего подключения. Кнопка и подпись живут здесь, рядом
+    // с сервером: вопрос «а быстро ли сейчас» задают именно про него.
+    void startSpeedTest();
+    // Привести кнопку и подпись замера к текущему состоянию.
+    void syncSpeedRow(bool connected);
     void updateElapsed();
     void setStatus(const QString &text, const char *tone);
     // Начало и конец ожидания ответа ядра — в одном месте, чтобы сторожевой
@@ -84,6 +90,8 @@ private:
     QLabel *m_status = nullptr;
     QLabel *m_server = nullptr;
     QLabel *m_transport = nullptr;
+    QPushButton *m_speedButton = nullptr;
+    QLabel *m_speedResult = nullptr;
     PowerButton *m_button = nullptr;
     QTimer *m_ticker = nullptr;
     // -1 — состояние ещё не знаем: на старте уведомлять не о чем.
@@ -107,6 +115,9 @@ private:
     bool m_dropped = false;
     // Чей запуск ждём. -1 — ждём остановки или не знаем.
     int m_pendingProfileId = -1;
+    // Идёт ли замер. Движок об этом знает (testsRunning), но там и чужие
+    // замеры: по его ответу кнопка гасла бы на проверке задержки из списка.
+    bool m_measuring = false;
     // Сколько кругов сторожу дала догрузка гео-файлов. Без счёта ожидание
     // продлевалось бы ровно столько, сколько движок отвечает GeoAssetsMissing.
     int m_geoRounds = 0;

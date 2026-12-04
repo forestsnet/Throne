@@ -117,6 +117,8 @@ namespace Engine {
 
         void queueUrlTests(const QList<int> &profileIds, const std::function<void()> &onFinished) override;
 
+        bool runCurrentSpeedTest(const std::function<void()> &onFinished) override;
+
         void stopTests() override;
 
         void noteRestartNeeded(RestartReason reason) override;
