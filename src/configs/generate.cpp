@@ -3,6 +3,7 @@
 #include "include/global/ServerAddressPins.hpp"
 #include "include/global/Logger.hpp"
 #include "include/configs/XrayDnsStrip.hpp"
+#include "include/configs/XrayRuleTranslate.hpp"
 #include "include/configs/TunIPv6Policy.hpp"
 #include "include/configs/generate.h"
 #include "include/configs/sub/ProviderPolicy.hpp"
@@ -1843,6 +1844,45 @@ namespace Configs {
                 }
                 custom->bridgePort = port;
                 custom->bridgeAuth = GetRandomString(32);
+
+                // Правила внутреннего слоя. Человек нацелил их на исходящие
+                // именно этого конфига, и исполнить их может только он сам.
+                // Ставим перед правилами провайдера: его правила написаны под
+                // весь трафик и съели бы наши первыми. Сами его правила не
+                // трогаем — ни порядок, ни содержимое.
+                if (const auto routeChain = dataManager->routesRepo->GetRouteProfile(ctx.routeId);
+                    routeChain != nullptr && !ctx.forTest) {
+                    const QDir assets(Configs::GetBasePath());
+                    const bool geoAssets = QFile::exists(assets.filePath("geoip.dat")) &&
+                                           QFile::exists(assets.filePath("geosite.dat"));
+                    QJsonArray inner;
+                    int number = 0;
+                    for (const auto &item : routeChain->Rules) {
+                        ++number;
+                        const auto tag = item->innerOutboundTag.trimmed();
+                        if (item->disabled || tag.isEmpty()) continue;
+                        const auto translated = TranslateRuleToXray(item->get_rule_json(false, tag), geoAssets);
+                        if (!translated.ok()) {
+                            // Молча пропустить нельзя: человек написал правило и
+                            // ждёт, что оно действует.
+                            MW_show_log(QString("[Routing] rule %1 (\"%2\") is not applied inside the provider's "
+                                                "config: %3").arg(number).arg(item->name, translated.skipped));
+                            continue;
+                        }
+                        inner.append(translated.rule);
+                    }
+                    if (!inner.isEmpty()) {
+                        // Считаем свои до слияния: после него в массиве уже
+                        // лежат и наши, и чужие, и различить их нечем.
+                        const auto ours = inner.size();
+                        auto routing = userXrayConfig["routing"].toObject();
+                        for (const auto &theirs : routing["rules"].toArray()) inner.append(theirs);
+                        routing["rules"] = inner;
+                        userXrayConfig["routing"] = routing;
+                        MW_show_log(QString("[Routing] %1 own rule(s) placed ahead of the provider's %2 inside the "
+                                            "custom Xray config").arg(ours).arg(inner.size() - ours));
+                    }
+                }
 
                 auto bridgeInbound = xraySocksInbound(tags::xrayFullConfigIn,
                     {true, custom->bridgePort, custom->bridgeAuth, custom->bridgeHost});

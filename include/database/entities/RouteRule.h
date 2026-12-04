@@ -112,7 +112,11 @@ namespace Configs {
     public:
         RouteRule() = default;
 
-        RouteRule(const RouteRule& other);
+        // Копию делает компилятор. Своя была написана поле за полем и молча
+        // теряла каждое новое: так пропадал uiActiveAttributeTabLabel, а за ним
+        // чуть не уехал innerOutboundTag — правило внутреннего слоя попадало во
+        // внешний, где его тега не существует. Все члены значимого типа, и
+        // умолчание копирует их правильно без нашего участия.
 
         QString name = "";
         int type = custom;
@@ -166,6 +170,18 @@ namespace Configs {
         QString strategy;
 
         QSet<QString> uiVisibleAttributes;
+        // Правило исполняет внешний слой, то есть маршрутизация самого клиента.
+        // Правило с тегом чужого конфига он исполнить не может: такого тега у
+        // него нет, и ядро отказалось бы стартовать целиком. Спрашивать об этом
+        // надо везде, где правила превращаются в конфиг, — их три места.
+        [[nodiscard]] bool appliesToOuterLayer() const { return innerOutboundTag.trimmed().isEmpty(); }
+
+        // Тег исходящего внутри чужого конфига, если правило адресует его.
+        // Пусто у обычного правила: тогда цель задаёт outbound_id, и правило
+        // исполняет внешний слой. Непустой тег уводит правило внутрь конфига
+        // провайдера, где только он и имеет смысл.
+        QString innerOutboundTag;
+
         bool uiAttributeTabsSeeded = false;
         QString uiActiveAttributeTabLabel;
 

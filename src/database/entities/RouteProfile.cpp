@@ -876,6 +876,10 @@ namespace Configs {
         };
         for (const auto &item: Rules) {
             if (item->disabled || (item->type != custom && item->isEmpty())) continue;
+            // В окне правило видно как есть: человек написал его сам и должен
+            // его находить. В конфиг внешнего слоя оно не идёт — его применяет
+            // сборка Xray, вклеивая внутрь чужого конфига.
+            if (!forView && !item->appliesToOuterLayer()) continue;
             auto outboundTag = QString();
             if (outboundMap.contains(item->outboundID)) outboundTag = outboundMap[item->outboundID];
             // an endpoint that left the list has no tag to gate on; skip instead of aborting the build
@@ -984,6 +988,7 @@ namespace Configs {
     QStringList RouteProfile::get_direct_sites() {
         auto res = QStringList();
         for (const auto& item: Rules) {
+            if (!item->appliesToOuterLayer()) continue;
             if (!item->disabled && item->outboundID == directID && item->action == "route") {
                 for (const auto& rset: item->rule_set) {
                     if (rset.startsWith("geosite-")) res << QString("ruleset:" + rset);
@@ -1008,6 +1013,7 @@ namespace Configs {
     QStringList RouteProfile::get_proxy_sites() {
         auto res = QStringList();
         for (const auto& item: Rules) {
+            if (!item->appliesToOuterLayer()) continue;
             if (!item->disabled && item->outboundID == proxyID && item->action == "route") {
                 for (const auto& rset: item->rule_set) {
                     if (rset.startsWith("geosite-")) res << QString("ruleset:" + rset);

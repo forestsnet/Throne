@@ -44,52 +44,6 @@ namespace Configs {
                                    [](const QString& item) { return !QStringView(item).trimmed().isEmpty(); });
     }
 
-    RouteRule::RouteRule(const RouteRule& other) {
-        name = other.name;
-        ip_version = other.ip_version;
-        network = other.network;
-        protocol = other.protocol;
-        inbound << other.inbound;
-        domain << other.domain;
-        domain_suffix << other.domain_suffix;
-        domain_keyword << other.domain_keyword;
-        domain_regex << other.domain_regex;
-        source_ip_cidr << other.source_ip_cidr;
-        source_ip_is_private = other.source_ip_is_private;
-        ip_cidr << other.ip_cidr;
-        ip_is_private = other.ip_is_private;
-        source_port << other.source_port;
-        source_port_range << other.source_port_range;
-        port << other.port;
-        port_range << other.port_range;
-        process_name << other.process_name;
-        process_path << other.process_path;
-        process_path_regex << other.process_path_regex;
-        package_name << other.package_name;
-        wifi_ssid << other.wifi_ssid;
-        wifi_bssid << other.wifi_bssid;
-        rule_set << other.rule_set;
-        invert = other.invert;
-        outboundID = other.outboundID;
-        action = other.action;
-        rejectMethod = other.rejectMethod;
-        no_drop = other.no_drop;
-        override_address = other.override_address;
-        override_port = other.override_port;
-        tls_fragment = other.tls_fragment;
-        tls_fragment_fallback_delay = other.tls_fragment_fallback_delay;
-        tls_record_fragment = other.tls_record_fragment;
-        tls_spoof = other.tls_spoof;
-        tls_spoof_method = other.tls_spoof_method;
-        sniffers << other.sniffers;
-        sniffOverrideDest = other.sniffOverrideDest;
-        strategy = other.strategy;
-        type = other.type;
-        disabled = other.disabled;
-        uiVisibleAttributes = other.uiVisibleAttributes;
-        uiAttributeTabsSeeded = other.uiAttributeTabsSeeded;
-    }
-
     QJsonObject RouteRule::get_rule_json(bool forView, const QString& outboundTag) {
         QJsonObject obj;
 
