@@ -63,10 +63,23 @@ namespace Configs {
         return ResolveRouteId(group != nullptr ? group->route_id : -1);
     }
 
+    bool RunningConfigCarriesOwnRouting()
+    {
+        // Отдельного флага не нужно: конфиг запущен, а профиля у него нет —
+        // это и есть готовый конфиг, который ядро исполняет как есть.
+        if (runningRoute >= 0) return false;
+        QMutexLocker lk(&runningProfilesMu);
+        return !runningProfiles.isEmpty();
+    }
+
     int ActiveRouteId()
     {
         if (buildRoute >= 0) return buildRoute;
         if (const int running = runningRoute; running >= 0) return running;
+        // Пока работает чужой конфиг, подставлять сюда выбранный в настройках
+        // профиль значит обещать маршрутизацию, которой не будет: заголовок
+        // называл чужое имя, а правила сохранялись в никуда.
+        if (RunningConfigCarriesOwnRouting()) return -1;
         return dataManager->settingsRepo->current_route_id;
     }
 

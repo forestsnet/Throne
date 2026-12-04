@@ -482,6 +482,11 @@ void MainWindow::syncConnectionExpandButton()
 QString MainWindow::routeRuleAppendBlocker() const
 {
     const auto& dm = Configs::dataManager;
+    // Раньше правило в этом случае спокойно сохранялось в выбранный профиль,
+    // человеку обещали перезапуск — и после него не менялось ничего.
+    if (Configs::RunningConfigCarriesOwnRouting()) {
+        return tr("The running profile is a ready-made config with its own routing, so rules set here do not reach it.");
+    }
     const auto currentRoute = dm->routesRepo->GetRouteProfile(Configs::ActiveRouteId());
     if (!currentRoute) return tr("No active routing profile found.");
     if (currentRoute->preventModifications) return tr("The current routing profile is locked against modifications.");

@@ -24,8 +24,13 @@ namespace Configs
     // The routing profile a profile of group gid is built with.
     int RouteIdFor(int gid);
 
+    // Запущен конфиг со своей маршрутизацией: профиля клиента у него нет вовсе.
+    // Отличать это от «ничего не запущено» обязательно — там подставить
+    // глобальный выбор правильно, а здесь он был бы обещанием несуществующего.
+    bool RunningConfigCarriesOwnRouting();
+
     // The routing profile in effect: the one a config is being built with on this thread, else the running
-    // config's, else the global one. For "which route applies"; the user's global choice stays current_route_id.
+    // config's, else the global one. -1 while a config with its own routing runs: none of ours applies.
     int ActiveRouteId();
 
     // While alive, ActiveRouteId() on this thread answers routeId, so the build's readers (RouteDns::Current) follow it.

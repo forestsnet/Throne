@@ -10884,6 +10884,10 @@ Name: %1</source>
         <translation>Развернуть всё</translation>
     </message>
     <message>
+        <source>The running profile is a ready-made config with its own routing, so rules set here do not reach it.</source>
+        <translation>Запущен готовый конфиг со своей маршрутизацией — правила, заданные здесь, до него не доходят.</translation>
+    </message>
+    <message>
         <source>No active routing profile found.</source>
         <translation>Активный профиль маршрутизации не найден.</translation>
     </message>
