@@ -63,6 +63,8 @@ private:
     FsntSwitch *m_notifyConnection = nullptr;
     FsntSwitch *m_autoConnect = nullptr;
     FsntSwitch *m_allowLan = nullptr;
+    // Есть только при замке провайдера, поэтому проверяется на nullptr.
+    FsntSwitch *m_routeOverride = nullptr;
     FsntSwitch *m_autoRun = nullptr;
     FsntSelect *m_theme = nullptr;
     FsntSelect *m_remoteDns = nullptr;

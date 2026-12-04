@@ -13,6 +13,25 @@ namespace {
 class ProviderPolicyTest : public QObject {
     Q_OBJECT
 private slots:
+    // Имя процесса и полный путь — разные способы опознать приложение, и
+    // правило ядра на них нужно разное: внутри одного правила поля ядра
+    // складываются по «и», и смешанное правило не совпало бы ни с чем.
+    void namesAndPathsAreKeptApart() {
+        const auto entries = ParseAppEntries(QStringLiteral(
+            "qbittorrent.exe, processPath:C:/Games/game.exe, processName:utorrent.exe, PROCESSPATH:/usr/bin/foo"));
+        QCOMPARE(entries.names, QStringList({QStringLiteral("qbittorrent.exe"), QStringLiteral("utorrent.exe")}));
+        QCOMPARE(entries.paths, QStringList({QStringLiteral("C:/Games/game.exe"), QStringLiteral("/usr/bin/foo")}));
+        // Запись без префикса — имя: так писали до появления путей.
+        QVERIFY(ParseAppEntries(QStringLiteral("plain.exe")).paths.isEmpty());
+        QCOMPARE(ParseAppEntries(QStringLiteral("plain.exe")).names, QStringList({QStringLiteral("plain.exe")}));
+        QVERIFY(ParseAppEntries(QString()).isEmpty());
+    }
+
+    // Старые места берут только имена и не должны увидеть путь как имя.
+    void theNameOnlyReaderIgnoresPaths() {
+        QCOMPARE(ParseAppList(QStringLiteral("a.exe, processPath:/opt/b")), QStringList({QStringLiteral("a.exe")}));
+    }
+
     // Провайдер, у которого списка нет, шлёт заголовок со значением-пустышкой:
     // у FlexibleVPN это `per-app-proxy-list: 0`. Без отсева из этого выходит
     // правило на процесс с именем «0», которое встаёт впереди правил человека.

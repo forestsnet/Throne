@@ -64,7 +64,7 @@ namespace Subscription {
         }
     } // namespace
 
-    QStringList ParseAppList(const QString &raw) {
+    AppEntries ParseAppEntries(const QString &raw) {
         QString text = raw.trimmed();
         if (text.isEmpty()) return {};
         // До разбора base64: «none» — это валидный base64, и после разбора от
@@ -78,29 +78,37 @@ namespace Subscription {
             if (!decoded.isEmpty()) text = QString::fromUtf8(decoded).trimmed();
         }
 
+        QStringList pieces;
         // Бывает и JSON-массив: ["qbittorrent.exe", "utorrent.exe"].
         if (text.startsWith('[')) {
             const auto doc = QJsonDocument::fromJson(text.toUtf8());
             if (doc.isArray()) {
-                QStringList apps;
-                for (const auto &value : doc.array()) {
-                    const QString app = value.toString().trimmed();
-                    if (!app.isEmpty() && !isEmptyAppMarker(app)) apps << app;
-                }
-                return apps;
+                for (const auto &value : doc.array()) pieces << value.toString();
             }
         }
+        if (pieces.isEmpty()) pieces = text.split(QRegularExpression("[,;\r\n]"), Qt::SkipEmptyParts);
 
-        QStringList apps;
-        for (QString piece : text.split(QRegularExpression("[,;\r\n]"), Qt::SkipEmptyParts)) {
+        AppEntries out;
+        for (QString piece : pieces) {
             piece = piece.trimmed();
-            // Префикс из наших же правил маршрутизации — провайдер мог списать
-            // строку прямо из окна настроек.
-            if (piece.startsWith("processName:", Qt::CaseInsensitive)) piece = piece.mid(12).trimmed();
+            // Префиксы из наших же правил маршрутизации — и провайдер мог
+            // списать строку прямо из окна настроек, и мы сами так пишем.
+            bool isPath = false;
+            if (piece.startsWith("processPath:", Qt::CaseInsensitive)) {
+                piece = piece.mid(12).trimmed();
+                isPath = true;
+            } else if (piece.startsWith("processName:", Qt::CaseInsensitive)) {
+                piece = piece.mid(12).trimmed();
+            }
             if (piece.isEmpty() || isEmptyAppMarker(piece)) continue;
-            if (!apps.contains(piece, Qt::CaseInsensitive)) apps << piece;
+            auto &target = isPath ? out.paths : out.names;
+            if (!target.contains(piece, Qt::CaseInsensitive)) target << piece;
         }
-        return apps;
+        return out;
+    }
+
+    QStringList ParseAppList(const QString &raw) {
+        return ParseAppEntries(raw).names;
     }
 
     ProviderPolicy ParseProviderPolicy(const QList<QPair<QByteArray, QByteArray>> &headers) {

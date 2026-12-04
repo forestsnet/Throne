@@ -25,22 +25,9 @@
 
 namespace {
     constexpr auto kAppPrefix = "processName:";
+    constexpr auto kPathPrefix = "processPath:";
     constexpr int kAppIconSize = 30;
     constexpr int kAppRowHeight = 52;
-
-    // Разделяем набор простых правил на строки по процессам и все остальные.
-    // Остальные обязаны пережить сохранение: там пользовательские домены и адреса.
-    void split(const QString &rules, QStringList &processes, QStringList &others) {
-        for (const QString &line : rules.split('\n', Qt::SkipEmptyParts)) {
-            const QString trimmed = line.trimmed();
-            if (trimmed.isEmpty()) continue;
-            if (trimmed.startsWith(kAppPrefix, Qt::CaseInsensitive)) {
-                processes << trimmed.mid(QString(kAppPrefix).length()).trimmed();
-            } else {
-                others << trimmed;
-            }
-        }
-    }
 
     // Путь до бандла приложения, если исполняемый файл лежит внутри .app.
     // Берём первый .app в пути: вложенные — это хелперы того же приложения,
@@ -263,6 +250,10 @@ QList<DialogPerAppProxy::AppEntry> DialogPerAppProxy::discoverApplications() {
             entry.name = shortcut;
         }
         if (!entry.processes.contains(processName)) entry.processes << processName;
+        // Путь храним в родном для системы виде: правило уходит прямо в ядро,
+        // а оно на Windows знает процессы по обратным слэшам.
+        const QString native = QDir::toNativeSeparators(path);
+        if (!entry.executables.contains(native, Qt::CaseInsensitive)) entry.executables << native;
         // Достаточно одного «настоящего» процесса, чтобы показать приложение:
         // сам бандл лежит в /Applications, а хелперы — в его Frameworks.
         entry.userApp = entry.userApp
@@ -285,8 +276,13 @@ DialogPerAppProxy::DialogPerAppProxy(QWidget *parent) : QDialog(parent) {
     setWindowTitle(tr("Per-app proxy"));
     resize(580, 660);
 
-    chain = Configs::dataManager->routesRepo->GetRouteProfile(
-        Configs::dataManager->settingsRepo->current_route_id);
+    // Выбор приложений живёт в настройках, а не в профиле маршрутизации:
+    // профиль пересобирается при выборе пресета и перезаписывается подпиской
+    // раз в час, и выбор пропадал вместе с ним. Заодно он больше не зависит от
+    // того, какой профиль сейчас выбран.
+    const auto &settings = Configs::dataManager->settingsRepo;
+    const auto storedProxy = Subscription::ParseAppEntries(settings->per_app_proxy_list);
+    const auto storedDirect = Subscription::ParseAppEntries(settings->per_app_bypass_list);
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(24, 22, 24, 20);
@@ -297,8 +293,8 @@ DialogPerAppProxy::DialogPerAppProxy(QWidget *parent) : QDialog(parent) {
     layout->addWidget(title);
 
     auto *hint = new QLabel(
-        tr("Choose how each application is routed. The choice is stored as processName "
-           "rules in the current routing profile."), this);
+        tr("Choose how each application is routed. The choice is kept in the settings, so it "
+           "survives switching routing profiles and subscription updates."), this);
     hint->setObjectName("fsntDialogHint");
     hint->setWordWrap(true);
     layout->addWidget(hint);
@@ -324,27 +320,11 @@ DialogPerAppProxy::DialogPerAppProxy(QWidget *parent) : QDialog(parent) {
         layout->addWidget(fromProvider);
     }
 
-    if (chain == nullptr) {
-        auto *empty = new QLabel(tr("No routing profile is selected."), this);
-        empty->setObjectName("fsntDialogHint");
-        layout->addWidget(empty);
-        layout->addStretch();
-
-        auto *close = new QPushButton(tr("Close"), this);
-        close->setObjectName("fsntGhost");
-        connect(close, &QPushButton::clicked, this, &QDialog::reject);
-        layout->addWidget(close, 0, Qt::AlignRight);
-        setStyleSheet(Fsnt::BuildStyleSheet());
-        return;
-    }
-
-    QStringList proxyProcesses, proxyOthers, directProcesses, directOthers;
-    split(chain->GetSimpleRules(Configs::proxy), proxyProcesses, proxyOthers);
-    split(chain->GetSimpleRules(Configs::bypass), directProcesses, directOthers);
-
-    QMap<QString, int> known;
-    for (const QString &p : proxyProcesses) known[p] = Proxy;
-    for (const QString &p : directProcesses) known[p] = Direct;
+    StoredChoice known;
+    for (const QString &p : storedProxy.names) known.byName[p] = Proxy;
+    for (const QString &p : storedDirect.names) known.byName[p] = Direct;
+    for (const QString &p : storedProxy.paths) known.byPath[p] = Proxy;
+    for (const QString &p : storedDirect.paths) known.byPath[p] = Direct;
 
     m_filter = new QLineEdit(this);
     m_filter->setObjectName("fsntSearch");
@@ -391,21 +371,36 @@ DialogPerAppProxy::DialogPerAppProxy(QWidget *parent) : QDialog(parent) {
     setStyleSheet(Fsnt::BuildStyleSheet());
 }
 
-void DialogPerAppProxy::buildList(const QMap<QString, int> &known) {
+void DialogPerAppProxy::buildList(const StoredChoice &known) {
     m_entries = discoverApplications();
 
     // Уже настроенные приложения могли завершиться — показываем их вместе с
     // запущенными, иначе сохранение молча потеряло бы правило.
     QSet<QString> present;
+    QSet<QString> presentPaths;
     for (const AppEntry &entry : m_entries) {
         for (const QString &name : entry.processes) present.insert(name);
+        for (const QString &path : entry.executables) presentPaths.insert(path.toLower());
     }
-    for (const QString &configured : known.keys()) {
+    for (const QString &configured : known.byName.keys()) {
         if (present.contains(configured)) continue;
         AppEntry entry;
         entry.name = configured;
         entry.processes << configured;
         entry.userApp = true;   // раз правило есть, прятать его нельзя
+        m_entries << entry;
+    }
+    // Путь мог задать редактор правил или прошлая версия окна. Своей строкой он
+    // и остаётся: иначе «Сохранить» вернуло бы вместо него имя процесса, и
+    // правило начало бы ловить одноимённые программы из других папок.
+    for (const QString &configured : known.byPath.keys()) {
+        if (presentPaths.contains(configured.toLower())) continue;
+        AppEntry entry;
+        entry.name = QFileInfo(QDir::fromNativeSeparators(configured)).fileName();
+        if (entry.name.isEmpty()) entry.name = configured;
+        entry.iconPath = QDir::fromNativeSeparators(configured);
+        entry.executables << configured;
+        entry.userApp = true;
         m_entries << entry;
     }
 
@@ -440,22 +435,45 @@ void DialogPerAppProxy::buildList(const QMap<QString, int> &known) {
         name->setObjectName("fsntRowLabel");
         box->addWidget(name, 1);
 
+        // Опознавать по имени или по пути. Пункт «по пути» есть только когда
+        // путь известен: у строки, восстановленной по одному имени, его нет.
+        auto *match = new FsntSelect(row);
+        match->setMinimumWidth(120);
+        match->addItem(tr("By name"), ByName);
+        if (!entry.executables.isEmpty()) match->addItem(tr("By full path"), ByPath);
+        box->addWidget(match);
+
         auto *mode = new FsntSelect(row);
-        mode->setMinimumWidth(150);
+        mode->setMinimumWidth(140);
         mode->addItem(tr("Not set"), None);
         mode->addItem(tr("Through proxy"), Proxy);
         mode->addItem(tr("Direct"), Direct);
         // Режим группы — режим любого её процесса: правила у них общие.
         int current = None;
         for (const QString &process : entry.processes) {
-            if (const int stored = known.value(process, None); stored != None) {
+            if (const int stored = known.byName.value(process, None); stored != None) {
                 current = stored;
                 break;
             }
         }
+        // Путь перебивает имя: если выбор задан им, строка обязана вернуться
+        // путём, иначе точное правило подменится приблизительным.
+        for (const QString &path : entry.executables) {
+            int stored = known.byPath.value(path, None);
+            if (stored == None) {
+                for (auto it = known.byPath.constBegin(); it != known.byPath.constEnd(); ++it) {
+                    if (it.key().compare(path, Qt::CaseInsensitive) == 0) { stored = it.value(); break; }
+                }
+            }
+            if (stored == None) continue;
+            current = stored;
+            match->setCurrentIndex(match->findData(ByPath));
+            break;
+        }
         mode->setCurrentIndex(current);
         box->addWidget(mode);
 
+        m_matches << match;
         m_modes << mode;
         m_list->setItemWidget(item, row);
     }
@@ -480,34 +498,32 @@ void DialogPerAppProxy::applyFilter() {
 }
 
 void DialogPerAppProxy::save() {
-    if (chain == nullptr) return;
-
-    QStringList proxyProcesses, proxyOthers, directProcesses, directOthers;
-    split(chain->GetSimpleRules(Configs::proxy), proxyProcesses, proxyOthers);
-    split(chain->GetSimpleRules(Configs::bypass), directProcesses, directOthers);
-
     QStringList newProxy, newDirect;
     for (int row = 0; row < m_entries.size() && row < m_modes.size(); ++row) {
         const int mode = m_modes[row]->currentData().toInt();
         if (mode == None) continue;
-        // Правило пишем на каждый процесс приложения: маршрутизатор знает только
-        // имена процессов и про бандлы не в курсе.
+        QStringList &target = mode == Proxy ? newProxy : newDirect;
+        const bool byPath = row < m_matches.size()
+                            && m_matches[row]->currentData().toInt() == ByPath
+                            && !m_entries[row].executables.isEmpty();
+        if (byPath) {
+            for (const QString &path : m_entries[row].executables) {
+                target << QString(kPathPrefix) + path;
+            }
+            continue;
+        }
+        // Строку пишем на каждый процесс приложения: маршрутизатор знает только
+        // процессы и про бандлы не в курсе.
         for (const QString &process : m_entries[row].processes) {
-            (mode == Proxy ? newProxy : newDirect) << QString(kAppPrefix) + process;
+            target << QString(kAppPrefix) + process;
         }
     }
 
-    // Правила по доменам и адресам сохраняем нетронутыми.
-    QString error;
-    error += chain->UpdateSimpleRules((proxyOthers + newProxy).join('\n'), Configs::proxy);
-    error += chain->UpdateSimpleRules((directOthers + newDirect).join('\n'), Configs::bypass);
+    const auto &settings = Configs::dataManager->settingsRepo;
+    settings->per_app_proxy_list = newProxy.join(QLatin1Char('\n'));
+    settings->per_app_bypass_list = newDirect.join(QLatin1Char('\n'));
+    settings->Save();
 
-    if (!error.isEmpty()) {
-        MessageBoxWarning(tr("Per-app proxy"), error);
-        return;
-    }
-
-    Configs::dataManager->routesRepo->Save(chain);
     MW_show_log(tr("Per-app routing updated: %1 via proxy, %2 direct")
                     .arg(newProxy.size()).arg(newDirect.size()));
 }

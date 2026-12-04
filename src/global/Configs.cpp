@@ -14,9 +14,11 @@
 #include <utility>
 #include <include/api/RPC.h>
 
+#include "include/configs/sub/ProviderPolicy.hpp"
 #include "include/database/GroupsRepo.h"
 #include "include/database/MarkersRepo.h"
 #include "include/database/RoutesRepo.h"
+#include "include/database/entities/RouteProfile.h"
 #include "include/scanner/DefaultIpLists.h"
 
 
@@ -32,6 +34,55 @@
 #endif
 
 namespace Configs {
+    namespace {
+        // Переезд выбора приложений из профилей маршрутизации в настройки.
+        // Берём только то, что писало окно выбора приложений: его правила имеют
+        // собственные типы. Правила, написанные человеком в редакторе, не
+        // трогаем — это его работа, и место ей там, где он её оставил.
+        void MovePerAppRulesToSettings() {
+            const auto &settings = dataManager->settingsRepo;
+            QStringList proxy = settings->per_app_proxy_list.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            QStringList bypass = settings->per_app_bypass_list.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            int moved = 0;
+
+            for (const int id : dataManager->routesRepo->GetAllRouteProfileIds()) {
+                auto profile = dataManager->routesRepo->GetRouteProfile(id);
+                if (profile == nullptr) continue;
+                QList<std::shared_ptr<RouteRule>> kept;
+                bool changed = false;
+                for (const auto &rule : profile->Rules) {
+                    if (rule == nullptr) continue;
+                    const bool toProxy = rule->type == simpleProcessNameProxy || rule->type == simpleProcessPathProxy;
+                    const bool toDirect = rule->type == simpleProcessNameBypass || rule->type == simpleProcessPathBypass;
+                    if (!toProxy && !toDirect) {
+                        kept << rule;
+                        continue;
+                    }
+                    auto &target = toProxy ? proxy : bypass;
+                    for (const QString &name : rule->process_name) {
+                        const QString line = QStringLiteral("processName:") + name;
+                        if (!target.contains(line, Qt::CaseInsensitive)) target << line;
+                    }
+                    for (const QString &path : rule->process_path) {
+                        const QString line = QStringLiteral("processPath:") + path;
+                        if (!target.contains(line, Qt::CaseInsensitive)) target << line;
+                    }
+                    changed = true;
+                    ++moved;
+                }
+                if (!changed) continue;
+                profile->Rules = kept;
+                dataManager->routesRepo->Save(profile);
+            }
+
+            if (moved == 0) return;
+            settings->per_app_proxy_list = proxy.join(QLatin1Char('\n'));
+            settings->per_app_bypass_list = bypass.join(QLatin1Char('\n'));
+            settings->Save();
+            LOG_INFO(QString("moved %1 per-app rule(s) out of routing profiles into settings").arg(moved));
+        }
+    } // namespace
+
     void initDB(const std::string& dbPath) {
         dataManager = new DatabaseManager(dbPath);
 
@@ -58,6 +109,14 @@ namespace Configs {
         if (!dataManager->markersRepo->IsMarked(Markers::DefaultIpLists)) {
             Scanner::DefaultIpLists::EnsureAll();
             dataManager->markersRepo->Mark(Markers::DefaultIpLists);
+        }
+        // Выбор приложений переехал из профилей маршрутизации в настройки:
+        // в профиле он пропадал при выборе пресета и при обновлении подписки.
+        // Переносим то, что люди уже настроили, иначе новая версия встретит их
+        // пустым окном.
+        if (!dataManager->markersRepo->IsMarked(Markers::PerAppToSettings)) {
+            MovePerAppRulesToSettings();
+            dataManager->markersRepo->Mark(Markers::PerAppToSettings);
         }
     }
 

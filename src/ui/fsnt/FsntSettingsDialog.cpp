@@ -161,7 +161,10 @@ void FsntSettingsDialog::buildConnection(QVBoxLayout *column, QWidget *host) {
     // Пункт остаётся на месте и когда им распоряжается провайдер: раньше он
     // просто исчезал при подключении и возвращался после отключения, и человек
     // искал пропавшую кнопку, вместо того чтобы прочитать объяснение.
-    const bool providerManagesRouting = Subscription::PolicyHidesSettings();
+    // Замок провайдера человек может снять сам: машина его, и выбор «весь
+    // трафик» против «РФ напрямую» — его дело. По умолчанию замок на месте.
+    const bool providerLocksRouting = Subscription::PolicyHidesSettings();
+    const bool providerManagesRouting = providerLocksRouting && !settings->routing_user_override;
 
     {
         // Сначала готовые схемы, потом всё, что пользователь собрал сам в
@@ -213,14 +216,21 @@ void FsntSettingsDialog::buildConnection(QVBoxLayout *column, QWidget *host) {
 
     auto *chooseApps = card.addAction(tr("Choose apps to route"));
     chooseApps->setEnabled(!providerManagesRouting);
-    if (providerManagesRouting) {
+    connect(chooseApps, &QPushButton::clicked, this, [this] {
+        auto *dialog = new DialogPerAppProxy(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->exec();
+    });
+
+    if (providerLocksRouting) {
         card.addNote(tr("Routing is managed by your provider while this subscription is "
-                        "connected. Disconnect to change it."));
-    } else {
-        connect(chooseApps, &QPushButton::clicked, this, [this] {
-            auto *dialog = new DialogPerAppProxy(this);
-            dialog->setAttribute(Qt::WA_DeleteOnClose);
-            dialog->exec();
+                        "connected. Disconnect to change it, or take it over below."));
+        m_routeOverride = card.addToggle(tr("Set up routing myself"), settings->routing_user_override);
+        card.addNote(tr("Your provider's support will not troubleshoot a connection you have "
+                        "routed yourself. The choice applies after the client restarts the profile."));
+        connect(m_routeOverride, &QAbstractButton::toggled, this, [this, chooseApps](bool on) {
+            if (m_route != nullptr) m_route->setEnabled(on);
+            chooseApps->setEnabled(on);
         });
     }
 
@@ -595,6 +605,10 @@ void FsntSettingsDialog::save() {
     // Выбор руками отменяет прошлый подбор: иначе клиент продолжит ходить на
     // сервер, который человек только что заменил.
     settings->direct_dns_effective.clear();
+
+    // Переключатель снимает замок провайдера, поэтому пишется раньше выбора:
+    // иначе включённый замок зарубил бы и сам выбор, и собственную отмену.
+    if (m_routeOverride != nullptr) settings->routing_user_override = m_routeOverride->isChecked();
 
     // Заблокирован — значит маршрутизацией распоряжается провайдер: показываем,
     // что выбрано, но ничего не переписываем.

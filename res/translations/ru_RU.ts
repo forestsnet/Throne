@@ -4499,24 +4499,16 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
         <translation>Мимо VPN: %1</translation>
     </message>
     <message>
+        <source>Choose how each application is routed. The choice is kept in the settings, so it survives switching routing profiles and subscription updates.</source>
+        <translation>Выберите, как маршрутизировать каждое приложение. Выбор хранится в настройках, поэтому переживает смену схемы маршрутизации и обновление подписки.</translation>
+    </message>
+    <message>
         <source>Through the VPN: %1</source>
         <translation>Через VPN: %1</translation>
     </message>
     <message>
         <source>Per-app proxy</source>
         <translation>Прокси по приложениям</translation>
-    </message>
-    <message>
-        <source>No routing profile is selected.</source>
-        <translation>Профиль маршрутизации не выбран.</translation>
-    </message>
-    <message>
-        <source>Choose how each application is routed. The choice is stored as processName rules in the current routing profile.</source>
-        <translation>Выберите, как маршрутизировать каждое приложение. Выбор сохраняется правилами processName в текущем профиле маршрутизации.</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Закрыть</translation>
     </message>
     <message>
         <source>Search applications</source>
@@ -4533,6 +4525,14 @@ A domain listed with only one address family is answered NXDOMAIN for the other,
     <message>
         <source>Save</source>
         <translation>Сохранить</translation>
+    </message>
+    <message>
+        <source>By name</source>
+        <translation>По имени</translation>
+    </message>
+    <message>
+        <source>By full path</source>
+        <translation>По полному пути</translation>
     </message>
     <message>
         <source>Not set</source>
@@ -9012,10 +9012,6 @@ Improves hole-punching reliability. Requires IPv4.</source>
         <translation>Маршрутизация</translation>
     </message>
     <message>
-        <source>Routing is managed by your provider while this subscription is connected. Disconnect to change it.</source>
-        <translation>Пока эта подписка подключена, маршрутизацией управляет ваш провайдер. Отключитесь, чтобы изменить её.</translation>
-    </message>
-    <message>
         <source>DNS</source>
         <translation>DNS</translation>
     </message>
@@ -9106,6 +9102,18 @@ Improves hole-punching reliability. Requires IPv4.</source>
     <message>
         <source>Choose apps to route</source>
         <translation>Выбрать приложения</translation>
+    </message>
+    <message>
+        <source>Routing is managed by your provider while this subscription is connected. Disconnect to change it, or take it over below.</source>
+        <translation>Маршрутизацией распоряжается ваш провайдер, пока подключена эта подписка. Чтобы её сменить, отключитесь или возьмите управление на себя ниже.</translation>
+    </message>
+    <message>
+        <source>Set up routing myself</source>
+        <translation>Настраивать маршрутизацию самостоятельно</translation>
+    </message>
+    <message>
+        <source>Your provider&apos;s support will not troubleshoot a connection you have routed yourself. The choice applies after the client restarts the profile.</source>
+        <translation>Поддержка провайдера не разбирает подключение, маршрутизацию которого вы задали сами. Выбор применится после того, как клиент перезапустит профиль.</translation>
     </message>
     <message>
         <source>Remove the permanent tunnel permission</source>

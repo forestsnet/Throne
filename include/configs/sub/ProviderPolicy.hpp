@@ -52,9 +52,26 @@ namespace Subscription {
 
     ProviderPolicy ParseProviderPolicy(const QList<QPair<QByteArray, QByteArray>> &headers);
 
-    // Разбирает список приложений из заголовка. Провайдеры пишут их как придётся:
-    // через запятую, точку с запятой или по строкам, иногда с префиксом
-    // processName: и иногда целиком в base64 — принимаем всё это.
+    // Приложения списка, разложенные по тому, чем их опознавать. Имя процесса
+    // коротко и переносимо, но одноимённых svchost.exe в системе десяток, а
+    // переносная сборка зовётся как угодно. Путь однозначен, но привязан к
+    // месту установки. Поэтому храним и то и другое, а правило ядра на них
+    // нужно отдельное: внутри одного правила поля складываются по «и».
+    struct AppEntries {
+        QStringList names;
+        QStringList paths;
+
+        [[nodiscard]] bool isEmpty() const { return names.isEmpty() && paths.isEmpty(); }
+    };
+
+    // Разбирает список приложений. Провайдеры и наш же диалог пишут их как
+    // придётся: через запятую, точку с запятой или по строкам, с префиксом
+    // processName: или processPath: и иногда целиком в base64 — принимаем всё.
+    // Запись без префикса считается именем процесса: так писали до появления
+    // путей, и ломать уже сохранённые списки незачем.
+    AppEntries ParseAppEntries(const QString &raw);
+
+    // То же, но только имена: для мест, которым пути не нужны.
     QStringList ParseAppList(const QString &raw);
     QString        SerializeProviderPolicy(const ProviderPolicy &policy);
     ProviderPolicy DeserializeProviderPolicy(const QString &json);

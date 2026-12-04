@@ -389,12 +389,24 @@ namespace Configs {
         // ------------------------------------------------------- json fragments
 
         // sing-box matches process_path against the OS-native form.
-        QJsonArray extraCoreProcessPaths(const QString &corePath) {
-            auto path = corePath;
+        // Windows отдаёт ядру путь процесса с обратными слэшами, и правило с
+        // прямыми не совпадает ни с чем. Пути приходят из двух мест — окна
+        // выбора приложений и редактора правил, — поэтому приводим их здесь,
+        // а не доверяем источнику.
+        QJsonArray nativeProcessPaths(const QStringList &paths) {
+            QJsonArray out;
+            for (const QString &raw : paths) {
+                auto path = raw;
 #ifdef Q_OS_WIN
-            path.replace("/", "\\");
+                path.replace("/", "\\");
 #endif
-            return QJsonArray{path};
+                out.append(path);
+            }
+            return out;
+        }
+
+        QJsonArray extraCoreProcessPaths(const QString &corePath) {
+            return nativeProcessPaths(QStringList{corePath});
         }
 
         QJsonObject socksBridgeInbound(const QString &tag, const coreBridgeConfig &bridge) {
@@ -2498,23 +2510,36 @@ namespace Configs {
             // мимо туннеля, иначе его блокируют вместе с клиентом.
             QJsonArray providerAppRules;
             if (!ctx.forTest) {
+                // Имя и путь — двумя правилами, а не одним: внутри правила поля
+                // ядра складываются по «и», и смешанное не совпало бы ни с чем.
+                const auto appendAppRules = [&providerAppRules](const Subscription::AppEntries &apps,
+                                                                const QString &outbound) {
+                    if (!apps.names.isEmpty()) {
+                        providerAppRules.append(QJsonObject{
+                            {"action", "route"},
+                            {"process_name", QJsonArray::fromStringList(apps.names)},
+                            {"outbound", outbound},
+                        });
+                    }
+                    if (!apps.paths.isEmpty()) {
+                        providerAppRules.append(QJsonObject{
+                            {"action", "route"},
+                            {"process_path", nativeProcessPaths(apps.paths)},
+                            {"outbound", outbound},
+                        });
+                    }
+                };
+
                 const auto &policy = Subscription::ActiveProviderPolicy();
-                const auto bypassApps = Subscription::ParseAppList(policy.perAppBypassList);
-                if (!bypassApps.isEmpty()) {
-                    providerAppRules.append(QJsonObject{
-                        {"action", "route"},
-                        {"process_name", QJsonArray::fromStringList(bypassApps)},
-                        {"outbound", tags::direct},
-                    });
-                }
-                const auto proxyApps = Subscription::ParseAppList(policy.perAppProxyList);
-                if (!proxyApps.isEmpty()) {
-                    providerAppRules.append(QJsonObject{
-                        {"action", "route"},
-                        {"process_name", QJsonArray::fromStringList(proxyApps)},
-                        {"outbound", tags::proxy},
-                    });
-                }
+                appendAppRules(Subscription::ParseAppEntries(policy.perAppBypassList), tags::direct);
+                appendAppRules(Subscription::ParseAppEntries(policy.perAppProxyList), tags::proxy);
+
+                // Выбор человека идёт следом за провайдерским: тот отправляет
+                // мимо туннеля торренты, и перебивать его запрет своим списком
+                // нельзя — заблокируют вместе с клиентом.
+                const auto &settings = dataManager->settingsRepo;
+                appendAppRules(Subscription::ParseAppEntries(settings->per_app_bypass_list), tags::direct);
+                appendAppRules(Subscription::ParseAppEntries(settings->per_app_proxy_list), tags::proxy);
             }
 
             QJsonObject extraCoreDirect;

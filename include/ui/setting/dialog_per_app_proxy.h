@@ -24,6 +24,17 @@ public:
 
 private:
     enum Mode { None = 0, Proxy = 1, Direct = 2 };
+    // По чему ядро узнаёт приложение. Имя переносимо и живёт после обновления,
+    // но у svchost.exe его носят десятки служб. Полный путь точен и ломается,
+    // как только программа переехала.
+    enum Match { ByName = 0, ByPath = 1 };
+
+    // Что уже выбрано, из настроек. Имя и путь надо различать: одна и та же
+    // строка списка может быть задана любым из двух способов.
+    struct StoredChoice {
+        QMap<QString, int> byName;
+        QMap<QString, int> byPath;
+    };
 
     // Одно приложение, а не один процесс.
     //
@@ -35,6 +46,7 @@ private:
         QString name;             // отображаемое имя: ярлык из «Пуска» или имя бандла
         QString iconPath;         // .app или исполняемый файл — с него берётся иконка
         QStringList processes;    // все имена процессов этого приложения
+        QStringList executables;  // полные пути этих процессов, в родном для системы виде
         bool userApp = false;     // приложение пользователя, а не системная служба
     };
 
@@ -44,14 +56,14 @@ private:
     static QList<AppEntry> discoverApplications();
     static QIcon iconFor(const AppEntry &entry);
 
-    void buildList(const QMap<QString, int> &known);
+    void buildList(const StoredChoice &known);
     void applyFilter();
     void save();
 
     QList<AppEntry> m_entries;
     QList<QComboBox *> m_modes;   // по переключателю на строку, в порядке m_entries
+    QList<QComboBox *> m_matches; // чем опознавать приложение, в том же порядке
     QListWidget *m_list = nullptr;
     QLineEdit *m_filter = nullptr;
     FsntSwitch *m_showSystem = nullptr;
-    std::shared_ptr<Configs::RouteProfile> chain;
 };
