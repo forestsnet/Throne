@@ -41,6 +41,10 @@ FsntRoutingRulesDialog::FsntRoutingRulesDialog(QWidget *parent) : QDialog(parent
     setWindowTitle(tr("My routing rules"));
     setModal(true);
     setMinimumWidth(520);
+    // Своя высота, а не подсказка компоновки: у трёх переносимых подписей
+    // heightForWidth считается по ширине, которой у них ещё нет, и диалог
+    // открывался ниже своего содержимого — текст обрезался по нижнему краю.
+    resize(560, 720);
     setStyleSheet(Fsnt::BuildStyleSheet());
 
     const auto &settings = Configs::dataManager->settingsRepo;

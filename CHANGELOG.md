@@ -1,3 +1,10 @@
+#### 1.4.23
+
+* Stop the routing-rules window from opening shorter than its own text **1**
+
+**1**:
+The window sizes itself from its layout, and three of its labels wrap. A wrapped label reports its height for a width the layout has not settled on yet, so the window arrived shorter than the text inside it: the opening paragraph lost its last line and the format note below the second box was cut off by the bottom edge. Nothing was wrong with the rules or with saving them, but a window that opens with its own explanation sliced in half reads as a broken program. It now opens at a size its content fits in, and is still free to be resized.
+
 #### 1.4.22
 
 * Let a rule address an outbound inside the provider's own config **1**
