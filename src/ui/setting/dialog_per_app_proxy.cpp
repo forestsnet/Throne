@@ -433,6 +433,10 @@ void DialogPerAppProxy::buildList(const StoredChoice &known) {
 
         auto *name = new QLabel(entry.name, row);
         name->setObjectName("fsntRowLabel");
+        // Длинное имя не имеет права выдавливать переключатели за край окна:
+        // у списка нет горизонтальной прокрутки, и выдавленное просто пропадёт.
+        name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        name->setToolTip(entry.processes.join(QStringLiteral(", ")));
         box->addWidget(name, 1);
 
         // Опознавать по имени или по пути. Пункт «по пути» есть только когда
@@ -472,6 +476,14 @@ void DialogPerAppProxy::buildList(const StoredChoice &known) {
         }
         mode->setCurrentIndex(current);
         box->addWidget(mode);
+
+        // Чем опознавать — вопрос только к настроенной строке. У остальных
+        // список и так длинный, и лишний переключатель в каждой строке мешает
+        // читать имена.
+        match->setVisible(current != None);
+        connect(mode, &QComboBox::currentIndexChanged, match, [mode, match] {
+            match->setVisible(mode->currentData().toInt() != None);
+        });
 
         m_matches << match;
         m_modes << mode;
