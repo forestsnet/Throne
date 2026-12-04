@@ -1,3 +1,18 @@
+#### 1.4.21
+
+* Keep the routing of a full Xray config pasted as one object **1**
+* Stop promising routing that a ready-made config never gets **2**
+* Read an empty per-app list as empty, not as an application called 0 **3**
+
+**1**:
+A full Xray config pasted as a single JSON object was classified by one test: its outbounds carry an element with a protocol, therefore it is a list of servers. The parser then took that array alone and cut it into one profile per node, dropping routing, dns, balancers and inbounds without a word. The person ended up with working servers and no rules, which is the state behind every report that routing does not work with a JSON config, and only a JSON array ever became a config that runs as it is. A single object is now a config when it carries a non-empty outbounds array together with something only a config carries: non-empty routing rules or balancers, non-empty dns, inbounds, policy, api, observatory, burstObservatory or fakedns. A key on its own is not evidence and an empty section is not either, because panels do ship an empty routing next to a plain list of servers. One further shape counts: outbounds linked to each other through the dialer proxy of their stream settings, including the download leg of XHTTP. That is how a fragmentation chain is generated, it carries no config section at all, and splitting it breaks the chain silently. The link has to name a tag that exists in the same object, so a dangling reference stays a broken list rather than becoming a config that cannot run.
+
+**2**:
+A full sing-box config is handed to the core as it is, so none of the client's routing applies to it. The running state recorded that correctly, but the reader of that state took it for "nothing is running" and fell back to the globally chosen profile, and everything downstream believed it. The window title named a profile that was not in play, and the rule editor let a person add a rule to it, saved the rule, asked for a restart and changed nothing after it. The two states are told apart now, the title drops the name, the routing menu checks nothing, and the rule editor says plainly that the running profile is a ready-made config its rules do not reach.
+
+**3**:
+A provider with no per-app list sends the header with a placeholder rather than leaving it out, and one of them sends a zero. That came back as a list of one application named "0", and the generator put a process-name rule for it ahead of every rule the person had set. Nothing was routed wrong, since no process is called that, but the rule sat in every config. The placeholders are matched whole and never by prefix, because 0ad.exe and offline-game.exe are real programs, and the check runs before the base64 step, because one of the placeholders is itself valid base64.
+
 #### 1.4.20
 
 * Name the leftovers of another VPN client, and offer to remove them **1**
