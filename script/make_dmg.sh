@@ -42,6 +42,20 @@ if [ -f "$ROOT/res/dmg/DS_Store" ]; then
 fi
 
 rm -f "$OUT"
-hdiutil create -srcfolder "$STAGING" -volname "$VOLUME" -fs HFS+ \
-    -format UDZO -imagekey zlib-level=9 -ov "$OUT" >/dev/null
-echo "$OUT"
+# hdiutil на раннерах macOS изредка отвечает «Resource busy»: том предыдущего
+# образа ещё не отцепился, и создание падает на ровном месте. Из-за одной такой
+# осечки 04.12.2026 не вышел целый релиз — сборка прошла, упала упаковка.
+# Поэтому три попытки с паузой, а между ними отцепляем всё, что подвисло.
+for attempt in 1 2 3; do
+    if hdiutil create -srcfolder "$STAGING" -volname "$VOLUME" -fs HFS+ \
+        -format UDZO -imagekey zlib-level=9 -ov "$OUT" >/dev/null; then
+        echo "$OUT"
+        exit 0
+    fi
+    echo "make_dmg: hdiutil failed on attempt $attempt" >&2
+    hdiutil detach "/Volumes/$VOLUME" -force >/dev/null 2>&1 || true
+    rm -f "$OUT"
+    sleep $((attempt * 5))
+done
+echo "make_dmg: hdiutil failed three times, giving up" >&2
+exit 1
