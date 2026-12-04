@@ -42,6 +42,16 @@ An update never drops the connection. When the subscription no longer carries th
 
 With automatic updates on, the client downloads the new version, restarts and brings the connection back to the server it was on. It also comes back the way it was left: a window closed to the tray stays in the tray, a minimized window comes back minimized, and an open window opens as before, so an update that runs while you are working does not put a window in front of it. Once the new version is running, the client says so one time — a line in the window if you are in it, a system notification if you are not.
 
+### Note on routing a ready-made config
+
+Routing happens in two layers, and which one a rule belongs to decides what it can do.
+
+The outer layer is the client's own routing in sing-box. It decides tunnel or direct, it is the only layer that knows process names and paths, and it applies to every profile including the ones built from a provider's whole-config JSON, since such a config is run behind a socks bridge rather than instead of the client's config. The exception is a full sing-box config, which the core receives exactly as written: no routing of the client's reaches it, and the window and the rule editor say so rather than pretending otherwise.
+
+The inner layer is the provider's own config. Only there do his outbound tags exist, so only a rule carrying such a tag can say "this domain through his direct". A rule with an outbound tag is translated into the Xray schema and placed ahead of his rules, his own are left untouched, and anything that cannot be translated is refused with its reason in the log instead of being silently narrowed. Process rules never go inside, because Xray does not know processes, and rule sets only go inside where `geoip.dat` and `geosite.dat` are installed.
+
+The choice of applications lives in the settings rather than in a routing profile, so it survives a preset being rebuilt, a subscription rewriting the profile and the profile being switched. A row can be matched by process name or by full path, the two go out as separate rules, and a provider's own lists are placed ahead of it so his bypass keeps the first word.
+
 ### Note on a tunnel Windows will not start
 
 On Windows the adapter is created by Wintun, and when Windows will not hand one over there is nothing in the client to fix. The client therefore asks the device manager before it says anything, both before a start and after one that failed, and names what it found: Windows unable to finish setting up new network devices at all, which it reports as device problem code 56 and which happens to every new network device on that machine, a driver installation put off until the next restart, an adapter disabled by hand, an adapter the previous attempt left behind and Windows is still unloading, or a driver registered at a path with no file at it, which is usually an antivirus having deleted it. A start that cannot succeed is refused right away rather than waiting out the fifteen seconds Wintun spends asking, because each failed attempt leaves behind a device operation that Windows takes minutes to finish and the next attempt queues another one behind it. An adapter merely left over from an earlier session is not refused, since Wintun takes those over by itself.
@@ -143,15 +153,15 @@ panel itself sends.
 | `subscription-userinfo` | Traffic and expiry, as `upload=`, `download=`, `total=`, `expire=`. Feeds the usage bar and the expiry date. |
 | `subscription-refill-date` | Unix seconds. Shown as the date the quota refills. |
 | `tun-enable` | Puts the client into VPN mode, or takes it out, when a server of this subscription connects. |
-| `hide-settings` | Hides the settings while a server of this subscription runs, and with them the server configuration. |
+| `hide-settings` | Hides the settings while a server of this subscription runs, and with them the server configuration. The routing selector is locked too, and a switch under it lets the person take routing back on their own machine. |
 | `hide-url` | Hides the subscription address, and with it the share links of its servers: a `vless://` link carries the same credentials. |
 | `subscription-pin` | The group cannot be deleted while a server of it runs. Other subscriptions stay deletable. |
 | `subscription-auto-update-enable` | Turns automatic subscription updates on or off. |
 | `subscription-always-hwid-enable` | Sends the device id with every subscription request. |
 | `dns-from-json-enable` | `false` stops the client from taking the DNS section out of a provider's whole-config profile. |
 | `subscription-ping-onopen-enabled` | Tests latency as soon as the server list is opened. |
-| `per-app-proxy-list` | Applications to route through the tunnel. Separated by commas, semicolons or newlines, a `processName:` prefix is tolerated, and the whole value may be base64 or a JSON array. |
-| `per-app-bypass-list` | Applications to leave outside the tunnel. Providers use it for the traffic they are not allowed to carry. |
+| `per-app-proxy-list` | Applications to route through the tunnel. Separated by commas, semicolons or newlines, a `processName:` or `processPath:` prefix is tolerated, and the whole value may be base64 or a JSON array. A placeholder for an empty list (`0`, `-`, `false`, `off`, `none`, `null`) is read as empty. Names and paths go out as separate rules. |
+| `per-app-bypass-list` | Applications to leave outside the tunnel. Providers use it for the traffic they are not allowed to carry. Both lists are placed ahead of the person's own choice, so a provider's bypass is not overridden. |
 | `routing` | A routing profile link, imported when the group has the import of a subscription route turned on. `off` means the header carries nothing, and the link may then sit in the body instead. |
 | `x-fsnt-sub-domain` | Moves the subscription to another host. See below. |
 | `x-fsnt-sub-mirrors` | Hosts to fall back to when the current one stops answering. See below. |
