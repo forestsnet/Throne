@@ -8,6 +8,9 @@
 #include "include/ui/setting/RouteDnsEditor.h"
 #include "include/ui/setting/ThemeManager.hpp"
 #include "include/ui/utils/UiMode.h"
+#include "include/configs/CustomOutbounds.hpp"
+#include "include/configs/outbounds/custom.h"
+#include "include/sys/AppInventory.hpp"
 
 #include <srslist.h>
 
@@ -18,6 +21,7 @@
 #include <QAbstractListModel>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QGuiApplication>
@@ -32,6 +36,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSet>
+#include <QThread>
 #include <QSizePolicy>
 #include <QStackedWidget>
 #include <QStringListModel>
@@ -189,15 +194,84 @@ static std::shared_ptr<const RouteOutboundList> routeItemOutboundList() {
     return cached;
 }
 
-static QAbstractItemModel* routeItemSimpleRuleCompleterModel() {
-    static auto* model = [] {
-        QStringList ruleItems = {"domain:", "suffix:", "regex:", "keyword:", "ip:", "processName:", "processPath:", "ruleset:"};
-        ruleItems.reserve(ruleItems.size() + static_cast<qsizetype>(ruleSetList.size()));
-        for (const auto& item : ruleSetList) {
-            ruleItems.append("ruleset:" + QString::fromUtf8(item.first.data(), static_cast<qsizetype>(item.first.size())));
+static QStringList routeItemSimpleRuleBaseItems() {
+    QStringList ruleItems = {"domain:", "suffix:", "regex:", "keyword:", "ip:", "processName:", "processPath:", "ruleset:"};
+    ruleItems.reserve(ruleItems.size() + static_cast<qsizetype>(ruleSetList.size()));
+    for (const auto& item : ruleSetList) {
+        ruleItems.append("ruleset:" + QString::fromUtf8(item.first.data(), static_cast<qsizetype>(item.first.size())));
+    }
+    return ruleItems;
+}
+
+static QStringListModel* routeItemSimpleRuleCompleterModel() {
+    static auto* model = new QStringListModel(routeItemSimpleRuleBaseItems(), QCoreApplication::instance());
+    return model;
+}
+
+// Приложения этой машины: по имени процесса и по полному пути. Пустые, пока
+// обход не закончился, и это нормально — подсказка, а не справочник.
+static QStringListModel* routeItemProcessNameModel() {
+    static auto* model = new QStringListModel(QCoreApplication::instance());
+    return model;
+}
+
+static QStringListModel* routeItemProcessPathModel() {
+    static auto* model = new QStringListModel(QCoreApplication::instance());
+    return model;
+}
+
+// Обход занимает на Windows секунды: в потоке интерфейса он заморозил бы окно
+// редактора на всё это время. Поэтому отдельный поток, а модели наполняются,
+// когда он вернётся. Раз на запуск клиента.
+static void routeItemWarmUpAppModels() {
+    static bool started = false;
+    if (started) return;
+    started = true;
+
+    auto* worker = QThread::create([] {
+        QStringList names, paths;
+        for (const auto& app : Sys::DiscoverApplications()) {
+            for (const auto& name : app.processes) {
+                if (!names.contains(name, Qt::CaseInsensitive)) names << name;
+            }
+            for (const auto& path : app.executables) {
+                if (!paths.contains(path, Qt::CaseInsensitive)) paths << path;
+            }
         }
-        return new QStringListModel(ruleItems, QCoreApplication::instance());
-    }();
+        names.sort(Qt::CaseInsensitive);
+        paths.sort(Qt::CaseInsensitive);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [names, paths] {
+            routeItemProcessNameModel()->setStringList(names);
+            routeItemProcessPathModel()->setStringList(paths);
+            // Поле простых правил принимает строку целиком, поэтому туда имена
+            // идут с префиксом: иначе подсказка даст строку, которую разбор
+            // не примет.
+            QStringList simple = routeItemSimpleRuleBaseItems();
+            for (const auto& name : names) simple << "processName:" + name;
+            routeItemSimpleRuleCompleterModel()->setStringList(simple);
+        }, Qt::QueuedConnection);
+    });
+    QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    worker->start();
+}
+
+// Теги исходящих из готовых конфигов Xray, какие есть в профилях. Профиль
+// маршрутизации не привязан к одному конфигу, поэтому это подсказка со всех
+// сразу, а не закрытый список: человек всё равно вправе вписать свой.
+static QStringListModel* routeItemInnerOutboundModel() {
+    static auto* model = new QStringListModel(QCoreApplication::instance());
+    QStringList tags;
+    for (const int id : Configs::dataManager->profilesRepo->GetProfileIdsByType("custom")) {
+        const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+        if (profile == nullptr) continue;
+        const auto custom = std::dynamic_pointer_cast<Configs::Custom>(profile->outbound);
+        if (custom == nullptr || custom->type != Configs::Custom::CustomXrayFullConfig) continue;
+        for (const auto& tag : Configs::XrayConfigOutboundTags(QString2QJsonObject(custom->config))) {
+            if (!tags.contains(tag)) tags << tag;
+        }
+    }
+    tags.sort(Qt::CaseInsensitive);
+    model->setStringList(tags);
     return model;
 }
 
@@ -343,6 +417,17 @@ RouteItem::RouteItem(QWidget *parent, const std::shared_ptr<Configs::RouteProfil
     ui->simple_block->hide();
     ui->simple_proxy->hide();
     ui->simple_warpbypass->hide();
+
+    // Выбор приложений простого режима переехал в настройки и в этих полях
+    // больше не виден. Строки здесь работают по-прежнему, но складываются с
+    // тем списком, а не заменяют его, и человек должен знать, куда смотреть.
+    routeItemWarmUpAppModels();
+    for (auto* editor : {simpleDirect, simpleBlock, simpleProxy, simpleWarpBypass}) {
+        editor->setToolTip(tr("Lines of this profile. The applications picked in simple mode are kept in the "
+                              "settings instead, so they survive a preset being rebuilt and a subscription "
+                              "update — both lists apply. Start typing processName: to be offered the "
+                              "applications found on this machine."));
+    }
 
     loadSimpleEditors();
     simpleTextsAtLeave = simpleRuleTexts();
@@ -961,6 +1046,31 @@ void RouteItem::syncRuleActionCombo() {
     ui->rule_action_combo->blockSignals(false);
 }
 
+// Пояснение к атрибуту, которое нельзя заменить его именем. Пишем только там,
+// где человек иначе ошибётся молча, а не к каждому полю.
+static QString routeItemAttributeHint(const QString& attr) {
+    if (attr == QStringLiteral("inner_outbound")) {
+        return RouteItem::tr(
+            "Routing happens in two layers. The outer one is the client's own: it decides tunnel or "
+            "direct, and it is the only layer that knows processes. The inner one is the ready-made "
+            "Xray config of a provider, and only there do his outbound tags exist. Name a tag here and "
+            "the rule is translated into his schema and placed ahead of his own rules. Leave it empty "
+            "and the rule stays in the outer layer, where the destination is set by \"outbound\".");
+    }
+    if (attr == QStringLiteral("process_name")) {
+        return RouteItem::tr(
+            "The name of the executable, such as Telegram.exe. It survives the program moving, but every "
+            "copy of it matches — use the full path to tell two apart. Applications found on this machine "
+            "are offered as you type.");
+    }
+    if (attr == QStringLiteral("process_path")) {
+        return RouteItem::tr(
+            "The full path to the executable. Exact, and it stops matching the moment the program moves. "
+            "Applications found on this machine are offered as you type.");
+    }
+    return {};
+}
+
 QWidget* RouteItem::makeAttributeEditorPage(const QString& attr) {
     auto* container = new QWidget;
     container->setProperty("routeAttr", attr);
@@ -968,6 +1078,13 @@ QWidget* RouteItem::makeAttributeEditorPage(const QString& attr) {
     lay->setContentsMargins(8, 8, 8, 8);
     const auto rule = chain->Rules[currentIndex];
     QWidget* editor = nullptr;
+
+    if (const QString hint = routeItemAttributeHint(attr); !hint.isEmpty()) {
+        auto* note = new QLabel(hint, container);
+        note->setWordWrap(true);
+        note->setEnabled(false);   // та же приглушённость, что у подсказок в остальном окне
+        lay->addWidget(note);
+    }
 
     // Combos write on currentIndexChanged, connected before the Form's hook on it, so its check sees the new value.
     switch (Configs::RouteRule::get_input_type(attr)) {
@@ -1034,6 +1151,13 @@ QWidget* RouteItem::makeAttributeEditorPage(const QString& attr) {
             if (!Configs::RouteRule::is_list_attribute(attr)) {
                 // A single value: a multi-line editor would silently keep only its first line.
                 auto* le = new QLineEdit(rule->get_current_value_string(attr).value(0), container);
+                if (attr == QStringLiteral("inner_outbound")) {
+                    auto* completer = new QCompleter(routeItemInnerOutboundModel(), le);
+                    completer->setCaseSensitivity(Qt::CaseInsensitive);
+                    completer->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
+                    le->setCompleter(completer);
+                    le->setPlaceholderText(tr("proxy, direct, block — a tag from the provider's config"));
+                }
                 connect(le, &QLineEdit::textChanged, this, [this, attr](const QString& text) {
                     if (currentIndex < 0) return;
                     chain->Rules[currentIndex]->set_field_value(attr, {text});
@@ -1044,8 +1168,17 @@ QWidget* RouteItem::makeAttributeEditorPage(const QString& attr) {
                 editor = le;
                 break;
             }
-            QPlainTextEdit* te = attr == QStringLiteral("rule_set") ? new AutoCompleteTextEdit("", routeItemRuleSetCompleterModel(), container)
-                                                                     : new QPlainTextEdit(container);
+            // Имя exe по памяти не вспоминают, а перечень машины у нас уже
+            // есть — тот же, что в окне выбора приложений.
+            QAbstractItemModel* completion = nullptr;
+            if (attr == QStringLiteral("rule_set")) completion = routeItemRuleSetCompleterModel();
+            else if (attr == QStringLiteral("process_name")) completion = routeItemProcessNameModel();
+            else if (attr == QStringLiteral("process_path")) completion = routeItemProcessPathModel();
+            if (completion == routeItemProcessNameModel() || completion == routeItemProcessPathModel()) {
+                routeItemWarmUpAppModels();
+            }
+            QPlainTextEdit* te = completion != nullptr ? new AutoCompleteTextEdit("", completion, container)
+                                                       : new QPlainTextEdit(container);
             te->setPlainText(rule->get_current_value_string(attr).join('\n'));
             te->setMinimumHeight(100);
             te->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);

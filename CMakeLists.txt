@@ -213,6 +213,9 @@ set(PROJECT_SOURCES
         include/sys/CoreDiagnostics.hpp
         src/sys/CoreDiagnostics.cpp
 
+        include/sys/AppInventory.hpp
+        src/sys/AppInventory.cpp
+
         # Опрос сетевых устройств лежит в cmake/windows/windows.cmake: он только для Windows.
         # Здесь — тексты, которые он показывает, чтобы их видел lupdate на любой платформе.
         include/configs/CustomOutbounds.hpp

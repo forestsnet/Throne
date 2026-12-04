@@ -7,6 +7,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "include/sys/AppInventory.hpp"
+
 class FsntSwitch;
 class QComboBox;
 class QLineEdit;
@@ -36,31 +38,15 @@ private:
         QMap<QString, int> byPath;
     };
 
-    // Одно приложение, а не один процесс.
-    //
-    // Electron и браузеры порождают выводок процессов из одного бандла:
-    // у Claude это Claude, Claude Helper, Claude Helper (Renderer) и
-    // chrome_crashpad_handler. По процессу на строку список превращался в
-    // четыре одинаковых «Claude», а маршрутизировать надо их все разом.
-    struct AppEntry {
-        QString name;             // отображаемое имя: ярлык из «Пуска» или имя бандла
-        QString iconPath;         // .app или исполняемый файл — с него берётся иконка
-        QStringList processes;    // все имена процессов этого приложения
-        QStringList executables;  // полные пути этих процессов, в родном для системы виде
-        bool userApp = false;     // приложение пользователя, а не системная служба
-    };
-
-    // Не только запущенное: установленное приложение попадает в список, даже
-    // если сейчас закрыто. Иначе настроить маршрут для браузера можно было бы
-    // только при запущенном браузере.
-    static QList<AppEntry> discoverApplications();
-    static QIcon iconFor(const AppEntry &entry);
+    // Перечень машины собирает Sys::DiscoverApplications: он нужен и окну
+    // выбора приложений, и автодополнению в редакторе правил.
+    static QIcon iconFor(const Sys::DiscoveredApp &entry);
 
     void buildList(const StoredChoice &known);
     void applyFilter();
     void save();
 
-    QList<AppEntry> m_entries;
+    QList<Sys::DiscoveredApp> m_entries;
     QList<QComboBox *> m_modes;   // по переключателю на строку, в порядке m_entries
     QList<QComboBox *> m_matches; // чем опознавать приложение, в том же порядке
     QListWidget *m_list = nullptr;
