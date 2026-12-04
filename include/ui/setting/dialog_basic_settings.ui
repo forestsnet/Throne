@@ -1028,7 +1028,7 @@
                </sizepolicy>
               </property>
               <property name="toolTip">
-               <string>Simple hides the advanced options. They keep their values and still apply.</string>
+               <string>The simple interface is a separate window: one big button, the server list and the settings people actually change. The program restarts to switch.</string>
               </property>
               <property name="text">
                <string>Interface</string>

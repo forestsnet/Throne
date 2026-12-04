@@ -12,6 +12,7 @@
 #include "include/database/entities/Group.h"
 #include "include/engine/services/AssetUpdates.h"
 #include "include/engine/services/BackupArchive.h"
+#include "include/ui/fsnt/UiMode.hpp"
 #include "include/ui/utils/UiMode.h"
 #include "include/ui/utils/ValidationForm.h"
 
@@ -343,13 +344,11 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     const int languageRow = ui->language->findData(Configs::dataManager->settingsRepo->language);
     // Убранный язык показываем как English — на нём окно и открылось.
     ui->language->setCurrentIndex(languageRow >= 0 ? languageRow : 1);
-    ui->ui_mode->setCurrentIndex(Configs::dataManager->settingsRepo->simple_mode ? 0 : 1);
-    // Выбор интерфейса у форка один и живёт в меню «Простой режим»: он
-    // перезапускает программу в фасаде. Этот список управляет складыванием
-    // upstream, которое здесь выключено, и предлагал бы второй «простой» с
-    // другим смыслом.
-    ui->ui_mode->setVisible(false);
-    ui->ui_mode_l->setVisible(false);
+    // Список выбирает окно форка, а не складывание upstream: простой интерфейс
+    // это отдельное окно, и смена требует перезапуска. Место здесь, рядом с
+    // языком, а не в служебном меню — настройку ищут в настройках.
+    ui->ui_mode->setCurrentIndex(
+        Configs::dataManager->settingsRepo->ui_mode == static_cast<int>(Fsnt::UiMode::Simple) ? 0 : 1);
     connect(ui->language, &QComboBox::currentIndexChanged, this, [=,this](int index) {
         CACHE.needRestart = true;
     });
@@ -714,9 +713,11 @@ void DialogBasicSettings::accept() {
     Configs::dataManager->settingsRepo->enable_stats = ui->connection_statistics->isChecked();
     Configs::dataManager->settingsRepo->disable_traffic_aggregation = ui->disable_traffic_aggregation->isChecked();
     Configs::dataManager->settingsRepo->language = ui->language->currentData().toInt();
-    const bool simpleMode = ui->ui_mode->currentIndex() == 0;
-    const bool uiModeChanged = Configs::dataManager->settingsRepo->simple_mode != simpleMode;
-    Configs::dataManager->settingsRepo->simple_mode = simpleMode;
+    const int uiMode = static_cast<int>(ui->ui_mode->currentIndex() == 0 ? Fsnt::UiMode::Simple : Fsnt::UiMode::Advanced);
+    if (Configs::dataManager->settingsRepo->ui_mode != uiMode) {
+        Configs::dataManager->settingsRepo->ui_mode = uiMode;
+        CACHE.needRestart = true;
+    }
     auto oldUseCustomIcon = Configs::dataManager->settingsRepo->use_custom_icons;
     Configs::dataManager->settingsRepo->use_custom_icons = ui->enable_custom_icon->isChecked();
     if (oldUseCustomIcon != Configs::dataManager->settingsRepo->use_custom_icons) CACHE.updateTrayIcon = true;
@@ -805,7 +806,6 @@ void DialogBasicSettings::accept() {
     if (profileListDisplayChanged) changes << MwArg::ProfileListDisplay;
     if (killSwitchChanged) changes << MwArg::KillSwitch;
     if (logFontChanged) changes << MwArg::LogFont;
-    if (uiModeChanged) changes << MwArg::UiMode;
     MW_dialog_message(MwMessage::UpdateSettings, changes);
     QDialog::accept();
 }

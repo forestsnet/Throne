@@ -61,6 +61,11 @@ protected:
     QVBoxLayout *serverPanelLayout() const { return m_serverLayout; }
     QVBoxLayout *sidePanelLayout() const { return m_sideLayout; }
 
+public slots:
+    // Спрашивает и перезапускает программу в расширенном окне. Открыто наружу:
+    // выбор интерфейса живёт в настройках, а не только в меню шапки.
+    void switchToAdvancedMode();
+
 private:
     // Подписка на события движка: состояние подключения, обновления подписок
     // и строки журнала. Раньше это делалось подменой MW_dialog_message и
@@ -72,7 +77,6 @@ private:
     void buildHeader(QVBoxLayout *root);
     void buildPanels(QVBoxLayout *root);
     void applyTheme();
-    void switchToAdvancedMode();
     // Меню «ещё» в шапке: очевидные действия, которые незачем искать в настройках.
     void showMainMenu(QWidget *anchor);
     // Дёргает именованное действие MainWindow: он остаётся движком, и повторять
