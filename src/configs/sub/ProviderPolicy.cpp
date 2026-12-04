@@ -51,9 +51,25 @@ namespace Subscription {
             && perAppProxyList.isEmpty() && perAppBypassList.isEmpty() && unknown.isEmpty();
     }
 
+    namespace {
+        // Значение-пустышка вместо списка: провайдер, у которого списка нет,
+        // шлёт «0» или «false», а не пустой заголовок. Сверяем строку целиком,
+        // а не по началу: иначе отсеялись бы 0ad.exe и offline-game.exe.
+        bool isEmptyAppMarker(const QString &value) {
+            static const QSet<QString> markers = {
+                QStringLiteral("0"),    QStringLiteral("-"),    QStringLiteral("false"),
+                QStringLiteral("off"),  QStringLiteral("none"), QStringLiteral("null"),
+            };
+            return markers.contains(value.trimmed().toLower());
+        }
+    } // namespace
+
     QStringList ParseAppList(const QString &raw) {
         QString text = raw.trimmed();
         if (text.isEmpty()) return {};
+        // До разбора base64: «none» — это валидный base64, и после разбора от
+        // маркера осталась бы бинарная каша, которую уже не опознать.
+        if (isEmptyAppMarker(text)) return {};
 
         // Иногда список приезжает целиком в base64 — заголовки не любят запятых
         // и кириллицы, и провайдеры перестраховываются.
@@ -69,7 +85,7 @@ namespace Subscription {
                 QStringList apps;
                 for (const auto &value : doc.array()) {
                     const QString app = value.toString().trimmed();
-                    if (!app.isEmpty()) apps << app;
+                    if (!app.isEmpty() && !isEmptyAppMarker(app)) apps << app;
                 }
                 return apps;
             }
@@ -81,7 +97,7 @@ namespace Subscription {
             // Префикс из наших же правил маршрутизации — провайдер мог списать
             // строку прямо из окна настроек.
             if (piece.startsWith("processName:", Qt::CaseInsensitive)) piece = piece.mid(12).trimmed();
-            if (piece.isEmpty()) continue;
+            if (piece.isEmpty() || isEmptyAppMarker(piece)) continue;
             if (!apps.contains(piece, Qt::CaseInsensitive)) apps << piece;
         }
         return apps;

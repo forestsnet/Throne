@@ -13,6 +13,21 @@ namespace {
 class ProviderPolicyTest : public QObject {
     Q_OBJECT
 private slots:
+    // Провайдер, у которого списка нет, шлёт заголовок со значением-пустышкой:
+    // у FlexibleVPN это `per-app-proxy-list: 0`. Без отсева из этого выходит
+    // правило на процесс с именем «0», которое встаёт впереди правил человека.
+    void emptyMarkersAreNotApplications() {
+        for (const auto *marker : {"0", "-", "false", "off", "none", "null", "OFF", " 0 "}) {
+            QVERIFY2(ParseAppList(QString::fromLatin1(marker)).isEmpty(), marker);
+        }
+        // Отсеиваем только сам маркер, а не всё, что с него начинается.
+        QCOMPARE(ParseAppList(QStringLiteral("0ad.exe")), QStringList({QStringLiteral("0ad.exe")}));
+        QCOMPARE(ParseAppList(QStringLiteral("offline-game.exe")), QStringList({QStringLiteral("offline-game.exe")}));
+        // Маркер посреди настоящего списка выбрасывается, остальное остаётся.
+        QCOMPARE(ParseAppList(QStringLiteral("0, qbittorrent.exe, -")),
+                 QStringList({QStringLiteral("qbittorrent.exe")}));
+    }
+
     void emptyHeadersGiveEmptyPolicy() {
         const auto p = ParseProviderPolicy({});
         QVERIFY(p.isEmpty());
