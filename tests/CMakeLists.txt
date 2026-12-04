@@ -72,6 +72,15 @@ target_link_libraries(ProfileSuccessorTest PRIVATE Qt6::Test)
 
 add_test(NAME ProfileSuccessorTest COMMAND ProfileSuccessorTest)
 
+qt_add_executable(UserRulesTest
+        UserRulesTest.cpp
+        ../src/configs/UserRules.cpp
+)
+target_include_directories(UserRulesTest PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(UserRulesTest PRIVATE Qt6::Test)
+
+add_test(NAME UserRulesTest COMMAND UserRulesTest)
+
 qt_add_executable(UiModeTest
         UiModeTest.cpp
         ../src/ui/fsnt/UiMode.cpp

@@ -114,6 +114,14 @@ namespace Configs {
         QString per_app_proxy_list;
         QString per_app_bypass_list;
 
+        // Свои правила по адресам, строкой на правило, с теми же префиксами,
+        // что у простых правил профиля: domain:, suffix:, keyword:, ip:.
+        // Лежат здесь, а не в профиле маршрутов, по той же причине, что и
+        // списки приложений: пресет пересобирается, и правила из профиля
+        // пропали бы вместе с ним.
+        QString user_rules_proxy;
+        QString user_rules_direct;
+
         bool resume_after_update = false;
         // Окно уходило на обновление спрятанным, свёрнутым или открытым:
         // значение UpdateReturn. Клиент возвращается в том же виде — окна

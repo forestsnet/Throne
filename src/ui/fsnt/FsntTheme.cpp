@@ -102,6 +102,17 @@ namespace Fsnt {
             }
             QLineEdit#fsntSearch:focus, QLineEdit#fsntInput:focus { border-color: @accent; }
 
+            QPlainTextEdit#fsntTextArea {
+                background: @card;
+                border: 1px solid @border;
+                border-radius: @rowRadiuspx;
+                padding: 7px 9px;
+                color: @text;
+                font-size: 13px;
+                selection-background-color: @accent;
+            }
+            QPlainTextEdit#fsntTextArea:focus { border-color: @accent; }
+
             /* ---- вкладки-пилюли ---- */
             QWidget#fsntTabStrip {
                 background: @card;

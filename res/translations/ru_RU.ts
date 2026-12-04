@@ -178,12 +178,36 @@ You can try again — the password window will come back. Or connect through the
         <translation>Подключено</translation>
     </message>
     <message>
+        <source>Measuring…</source>
+        <translation>Меряем…</translation>
+    </message>
+    <message>
+        <source>down %1</source>
+        <translation>вниз %1</translation>
+    </message>
+    <message>
+        <source>up %1</source>
+        <translation>вверх %1</translation>
+    </message>
+    <message>
+        <source>Another measurement is running. Try again in a moment.</source>
+        <translation>Сейчас идёт другой замер. Повторите через минуту.</translation>
+    </message>
+    <message>
         <source>Disconnected</source>
         <translation>Отключено</translation>
     </message>
     <message>
         <source>No server selected</source>
         <translation>Сервер не выбран</translation>
+    </message>
+    <message>
+        <source>Measure the speed</source>
+        <translation>Замерить скорость</translation>
+    </message>
+    <message>
+        <source>The measurement pumps real traffic through the server for a few seconds, and your provider counts it against the subscription.</source>
+        <translation>Замер несколько секунд гонит через сервер настоящий трафик, и провайдер зачтёт его в счёт подписки.</translation>
     </message>
     <message>
         <source>Could not connect</source>
@@ -728,6 +752,10 @@ It stays a preference, not a lock: if that profile stops working the selector st
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Удаляет обработчик «throne://», записанный Throne. Записи, принадлежащие другим приложениям, остаются без изменений.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
+        <source>The simple interface is a separate window: one big button, the server list and the settings people actually change. The program restarts to switch.</source>
+        <translation>Простой интерфейс — отдельное окно: одна большая кнопка, список серверов и те настройки, которые правда меняют. Для переключения программа перезапускается.</translation>
+    </message>
+    <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;When to choose Xray when importing vless profiles&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
         <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Когда выбирать ядро Xray при импорте профилей с протоколом VLESS&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
@@ -1028,10 +1056,6 @@ The local network stays reachable unless Private Range Bypass is turned off in T
     <message>
         <source>Follow Status Icon in Taskbar</source>
         <translation>Показывать иконку статуса на панели задач</translation>
-    </message>
-    <message>
-        <source>Simple hides the advanced options. They keep their values and still apply.</source>
-        <translation>Простой режим прячет расширенные настройки. Значения сохраняются и продолжают действовать.</translation>
     </message>
     <message>
         <source>Interface</source>
@@ -1767,6 +1791,10 @@ Throne will restart to complete the restore.</source>
     <message>
         <source>No profile named &quot;%1&quot;. Pick one from the list.</source>
         <translation>Профиля с названием &quot;%1&quot; нет. Выберите профиль из списка.</translation>
+    </message>
+    <message>
+        <source>The provider has hidden the configuration of this subscription.</source>
+        <translation type="unfinished">Провайдер закрыл конфигурацию этой подписки.</translation>
     </message>
     <message>
         <source>Copied</source>
@@ -8970,6 +8998,53 @@ Improves hole-punching reliability. Requires IPv4.</source>
     </message>
 </context>
 <context>
+    <name>FsntRoutingRulesDialog</name>
+    <message>
+        <source>My routing rules</source>
+        <translation>Мои правила маршрутизации</translation>
+    </message>
+    <message>
+        <source>One site or address per line. These lines win over the routing you picked, so they are the way to carve an exception out of it: a bank that refuses foreign addresses, a work network, one site that has to go through the tunnel.</source>
+        <translation>По одному сайту или адресу в строке. Эти строки сильнее выбранной маршрутизации, и ими из неё делают исключение: банк, который не пускает с чужих адресов, рабочая сеть, один сайт, которому нужен туннель.</translation>
+    </message>
+    <message>
+        <source>Straight out, past the tunnel</source>
+        <translation>Напрямую, мимо туннеля</translation>
+    </message>
+    <message>
+        <source>Your bank, government sites, the office network.</source>
+        <translation>Банк, госсайты, сеть офиса.</translation>
+    </message>
+    <message>
+        <source>Through the tunnel</source>
+        <translation>Через туннель</translation>
+    </message>
+    <message>
+        <source>What stays blocked without it.</source>
+        <translation>То, что без него не открывается.</translation>
+    </message>
+    <message>
+        <source>A name covers the site and everything under it. Paste a link and the name is taken out of it. To match differently, write the line as domain:exact.name, keyword:part or ip:10.0.0.0/8 — the same way the advanced editor does. Apps are chosen in the settings, by name or by path.</source>
+        <translation>Имя охватывает и сам сайт, и всё под ним. Из вставленной ссылки имя берётся само. Нужно иначе — пишите строку как domain:точное.имя, keyword:часть или ip:10.0.0.0/8, то есть так же, как в расширенном редакторе. Приложения выбираются в настройках, по имени или по пути.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished">Отмена</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished">Сохранить</translation>
+    </message>
+    <message>
+        <source>%1, line %2 (&quot;%3&quot;): %4</source>
+        <translation>%1, строка %2 (&quot;%3&quot;): %4</translation>
+    </message>
+    <message>
+        <source>Straight out</source>
+        <translation>Напрямую</translation>
+    </message>
+</context>
+<context>
     <name>FsntSettingsDialog</name>
     <message>
         <source>Custom: %1</source>
@@ -9104,6 +9179,14 @@ Improves hole-punching reliability. Requires IPv4.</source>
         <translation>Выбрать приложения</translation>
     </message>
     <message>
+        <source>My routing rules</source>
+        <translation>Мои правила маршрутизации</translation>
+    </message>
+    <message>
+        <source>Exceptions from the routing above: a site or an address that must go straight out, or one that must go through the tunnel. They survive a change of routing and a subscription update.</source>
+        <translation>Исключения из маршрутизации выше: сайт или адрес, которому нужно напрямую, либо наоборот через туннель. Переживают смену маршрутизации и обновление подписки.</translation>
+    </message>
+    <message>
         <source>Routing is managed by your provider while this subscription is connected. Disconnect to change it, or take it over below.</source>
         <translation>Маршрутизацией распоряжается ваш провайдер, пока подключена эта подписка. Чтобы её сменить, отключитесь или возьмите управление на себя ниже.</translation>
     </message>
@@ -9210,6 +9293,14 @@ Improves hole-punching reliability. Requires IPv4.</source>
     <message>
         <source>Theme</source>
         <translation>Тема</translation>
+    </message>
+    <message>
+        <source>Switch to the advanced interface</source>
+        <translation>Перейти в расширенный интерфейс</translation>
+    </message>
+    <message>
+        <source>The advanced interface shows every setting of the core: routing rules, inbounds, per-profile chains. The program restarts to switch, and the same choice brings you back.</source>
+        <translation>Расширенный интерфейс показывает все настройки ядра: правила маршрутизации, входящие, цепочки по профилям. Для перехода программа перезапускается, и тем же выбором возвращаются обратно.</translation>
     </message>
     <message>
         <source>Launch at login</source>
@@ -13705,6 +13796,14 @@ Release note:
         <source>The tunnel driver file %1 did not pass the signature check (%2), so Windows will refuse to load it.</source>
         <translation>Файл драйвера туннеля %1 не прошёл проверку подписи (%2), и загружать его Windows откажется.</translation>
     </message>
+    <message>
+        <source>The server is gone from the list.</source>
+        <translation>Сервер пропал из списка.</translation>
+    </message>
+    <message>
+        <source>The measurement did not finish. The log says why.</source>
+        <translation>Замер не доделался. Причина в журнале.</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -14166,8 +14265,24 @@ Your local edits are overwritten on each update.</source>
         <translation>Правило для конечной точки: перемещайте его, чтобы выбрать, в каком месте конечная точка забирает трафик. Управляется вкладкой «Конечные точки».</translation>
     </message>
     <message>
+        <source>Routing happens in two layers. The outer one is the client&apos;s own: it decides tunnel or direct, and it is the only layer that knows processes. The inner one is the ready-made Xray config of a provider, and only there do his outbound tags exist. Name a tag here and the rule is translated into his schema and placed ahead of his own rules. Leave it empty and the rule stays in the outer layer, where the destination is set by &quot;outbound&quot;.</source>
+        <translation>Маршрутизация идёт в два слоя. Внешний — свой, клиентский: он решает, туннель или напрямую, и только он знает процессы. Внутренний — готовый конфиг Xray от провайдера, и теги его исходящих существуют только там. Назовёте тег здесь — правило переведётся в его схему и встанет перед его собственными правилами. Оставите пусто — правило останется во внешнем слое, где цель задаёт &quot;outbound&quot;.</translation>
+    </message>
+    <message>
+        <source>The name of the executable, such as Telegram.exe. It survives the program moving, but every copy of it matches — use the full path to tell two apart. Applications found on this machine are offered as you type.</source>
+        <translation>Имя исполняемого файла, например Telegram.exe. Переживает переезд программы, но совпадёт с любой её копией — чтобы различить две, берите полный путь. Приложения, найденные на этой машине, подсказываются при вводе.</translation>
+    </message>
+    <message>
+        <source>The full path to the executable. Exact, and it stops matching the moment the program moves. Applications found on this machine are offered as you type.</source>
+        <translation>Полный путь к исполняемому файлу. Точен и перестаёт совпадать, как только программа переехала. Приложения, найденные на этой машине, подсказываются при вводе.</translation>
+    </message>
+    <message>
         <source>Missing profile (id %1)</source>
         <translation>Профиль не найден (id %1)</translation>
+    </message>
+    <message>
+        <source>proxy, direct, block — a tag from the provider&apos;s config</source>
+        <translation>proxy, direct, block — тег из конфига провайдера</translation>
     </message>
     <message>
         <source>Rule &quot;%1&quot; › %2</source>
@@ -14230,6 +14345,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Disabled: kept in the profile but left out of the generated config.</source>
         <translation>Отключено: остаётся в профиле, но в собираемую конфигурацию не попадает.</translation>
+    </message>
+    <message>
+        <source>Lines of this profile. The applications picked in simple mode are kept in the settings instead, so they survive a preset being rebuilt and a subscription update — both lists apply. Start typing processName: to be offered the applications found on this machine.</source>
+        <translation>Строки этого профиля. Приложения, выбранные в простом режиме, лежат в настройках, поэтому переживают пересборку пресета и обновление подписки — действуют оба списка. Начните строку с processName: и получите подсказки по приложениям этой машины.</translation>
     </message>
     <message>
         <source>Invalid URL</source>
@@ -17507,6 +17626,18 @@ Paste the link your provider gave you and the servers will appear here.</source>
     <message>
         <source>Warnings:</source>
         <translation>Предупреждения:</translation>
+    </message>
+    <message>
+        <source>This is neither a site name nor an IP address.</source>
+        <translation>Это не похоже ни на имя сайта, ни на IP-адрес.</translation>
+    </message>
+    <message>
+        <source>Rule sets are set up in the advanced interface.</source>
+        <translation>Наборы правил настраиваются в расширенном интерфейсе.</translation>
+    </message>
+    <message>
+        <source>Nothing after the colon.</source>
+        <translation>После двоеточия ничего нет.</translation>
     </message>
 </context>
 <context>

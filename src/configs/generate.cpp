@@ -1,4 +1,5 @@
 #include "include/configs/DnsAddress.hpp"
+#include "include/configs/UserRules.hpp"
 #include "include/configs/DnsCatalog.hpp"
 #include "include/global/ServerAddressPins.hpp"
 #include "include/global/Logger.hpp"
@@ -2538,24 +2539,26 @@ namespace Configs {
                                                   : routeChain->get_route_rules(false, routeDeps.outboundMap);
             if (ctx.l3Bridge) profileRules = withL3BridgeTwins(profileRules);
 
-            // Списки приложений от провайдера. Ставим их перед правилами
-            // пользователя: провайдеру нужно, чтобы торренты гарантированно шли
-            // мимо туннеля, иначе его блокируют вместе с клиентом.
-            QJsonArray providerAppRules;
+            // Всё, что идёт перед правилами самого профиля: списки приложений
+            // провайдера, списки приложений человека и его собственные правила
+            // по адресам. Провайдерские первыми: ему нужно, чтобы торренты
+            // гарантированно шли мимо туннеля, иначе блокируют его вместе с
+            // клиентом.
+            QJsonArray preProfileRules;
             if (!ctx.forTest) {
                 // Имя и путь — двумя правилами, а не одним: внутри правила поля
                 // ядра складываются по «и», и смешанное не совпало бы ни с чем.
-                const auto appendAppRules = [&providerAppRules](const Subscription::AppEntries &apps,
+                const auto appendAppRules = [&preProfileRules](const Subscription::AppEntries &apps,
                                                                 const QString &outbound) {
                     if (!apps.names.isEmpty()) {
-                        providerAppRules.append(QJsonObject{
+                        preProfileRules.append(QJsonObject{
                             {"action", "route"},
                             {"process_name", QJsonArray::fromStringList(apps.names)},
                             {"outbound", outbound},
                         });
                     }
                     if (!apps.paths.isEmpty()) {
-                        providerAppRules.append(QJsonObject{
+                        preProfileRules.append(QJsonObject{
                             {"action", "route"},
                             {"process_path", nativeProcessPaths(apps.paths)},
                             {"outbound", outbound},
@@ -2573,6 +2576,36 @@ namespace Configs {
                 const auto &settings = dataManager->settingsRepo;
                 appendAppRules(Subscription::ParseAppEntries(settings->per_app_bypass_list), tags::direct);
                 appendAppRules(Subscription::ParseAppEntries(settings->per_app_proxy_list), tags::proxy);
+
+                // Свои правила по адресам. Разбор и проверку берём у профиля
+                // маршрутов: это тот же формат простых правил, и второй
+                // разборщик рядом с первым расходился бы с ним по мелочам.
+                const auto appendUserRules = [&preProfileRules](const QString &text, const simpleAction action,
+                                                                const QString &outbound) {
+                    if (text.trimmed().isEmpty()) return;
+                    RouteProfile holder;
+                    if (const auto rejected = holder.UpdateSimpleRules(text, action); !rejected.isEmpty()) {
+                        MW_show_log(rejected.trimmed());
+                    }
+                    for (const auto &rule : holder.Rules) {
+                        if (rule->isEmpty()) continue;
+                        auto json = rule->get_rule_json(false, outbound);
+                        if (json.isEmpty()) continue;
+                        // Наборы правил объявляются в route.rule_set по правилам
+                        // профиля, и ссылка отсюда указывала бы на несуществующий
+                        // набор — ядро на таком конфиге не встаёт. Редактор их
+                        // и не предлагает, но полагаться на это нельзя: текст
+                        // настройки правится и руками.
+                        json.remove(QStringLiteral("rule_set"));
+                        if (json.size() <= 2) continue;
+                        // По куску на семейство совпадения: иначе «банк
+                        // напрямую» и «сеть 10/8 напрямую» двумя строками
+                        // уехали бы одним правилом и не совпали ни с чем.
+                        for (const auto &part : SplitRuleByMatchFamily(json)) preProfileRules.append(part);
+                    }
+                };
+                appendUserRules(settings->user_rules_direct, bypass, tags::direct);
+                appendUserRules(settings->user_rules_proxy, proxy, tags::proxy);
             }
 
             QJsonObject extraCoreDirect;
@@ -2680,7 +2713,7 @@ namespace Configs {
                     {"action", "reject"},
                 });
             }
-            for (const auto& r : providerAppRules) routeRules.append(r);
+            for (const auto& r : preProfileRules) routeRules.append(r);
             for (const auto& r : profileRules) routeRules.append(r);
             for (const auto& r : vpnAuxRules) routeRules.append(r);
             for (const auto& r : l3BridgeFinalRules) routeRules.append(r);

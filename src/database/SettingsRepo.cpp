@@ -168,6 +168,8 @@ namespace Configs {
             {"last_run_version",           &last_run_version},
             {"per_app_proxy_list",         &per_app_proxy_list},
             {"per_app_bypass_list",        &per_app_bypass_list},
+            {"user_rules_proxy",           &user_rules_proxy},
+            {"user_rules_direct",          &user_rules_direct},
             {"inbound_address",            &inbound_address},
             {"log_level",                  &log_level},
             {"log_file_level",             &log_file_level},

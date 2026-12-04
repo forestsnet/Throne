@@ -33,6 +33,7 @@
 #include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
 #include "include/global/Configs.hpp"
+#include "include/global/Utils.hpp"
 #include "include/sys/AutoRun.hpp"
 #ifdef Q_OS_MACOS
 #include "include/sys/macos/CorePrivilege.h"
@@ -40,7 +41,9 @@
 #endif
 #include "include/ui/fsnt/FsntControls.h"
 #include "include/ui/fsnt/FsntTheme.hpp"
+#include "include/ui/fsnt/FsntWindow.h"
 #include "include/ui/fsnt/PingProbe.hpp"
+#include "include/ui/fsnt/RoutingRulesDialog.h"
 #include "include/ui/fsnt/SettingsCard.h"
 #include "include/ui/mainwindow.h"
 #include "include/ui/setting/ThemeManager.hpp"
@@ -222,15 +225,30 @@ void FsntSettingsDialog::buildConnection(QVBoxLayout *column, QWidget *host) {
         dialog->exec();
     });
 
+    // Свои правила по адресам. Раньше за ними приходилось идти в расширенное
+    // окно, а там редактор правил — конструктор на пять полей: человек шёл за
+    // одной строкой «банк напрямую» и возвращался ни с чем.
+    auto *ownRules = card.addAction(tr("My routing rules"));
+    ownRules->setEnabled(!providerManagesRouting);
+    connect(ownRules, &QPushButton::clicked, this, [this] {
+        auto *dialog = new FsntRoutingRulesDialog(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->exec();
+    });
+    card.addNote(tr("Exceptions from the routing above: a site or an address that must go straight "
+                    "out, or one that must go through the tunnel. They survive a change of routing "
+                    "and a subscription update."));
+
     if (providerLocksRouting) {
         card.addNote(tr("Routing is managed by your provider while this subscription is "
                         "connected. Disconnect to change it, or take it over below."));
         m_routeOverride = card.addToggle(tr("Set up routing myself"), settings->routing_user_override);
         card.addNote(tr("Your provider's support will not troubleshoot a connection you have "
                         "routed yourself. The choice applies after the client restarts the profile."));
-        connect(m_routeOverride, &QAbstractButton::toggled, this, [this, chooseApps](bool on) {
+        connect(m_routeOverride, &QAbstractButton::toggled, this, [this, chooseApps, ownRules](bool on) {
             if (m_route != nullptr) m_route->setEnabled(on);
             chooseApps->setEnabled(on);
+            ownRules->setEnabled(on);
         });
     }
 
@@ -560,6 +578,21 @@ void FsntSettingsDialog::buildApplication(QVBoxLayout *column, QWidget *host) {
         }
     }
     card.addControl(tr("Theme"), m_theme);
+
+    // Выбор интерфейса стоит там, где его ищут — среди настроек приложения,
+    // рядом с языком и темой, а не только в меню шапки.
+    auto *advanced = card.addAction(tr("Switch to the advanced interface"));
+    card.addNote(tr("The advanced interface shows every setting of the core: routing rules, "
+                    "inbounds, per-profile chains. The program restarts to switch, and the same "
+                    "choice brings you back."));
+    connect(advanced, &QPushButton::clicked, this, [this] {
+        if (auto *facade = qobject_cast<FsntWindow *>(GetFacadeWindow()); facade != nullptr) {
+            // Перезапуск гасит и это окно, поэтому закрываем его сами: иначе
+            // диалог остался бы поверх уходящего приложения.
+            close();
+            facade->switchToAdvancedMode();
+        }
+    });
 
     m_autoRun = card.addToggle(tr("Launch at login"), AutoRun_IsEnabled());
     m_startMinimal = card.addToggle(tr("Start minimized to tray"), settings->start_minimal);

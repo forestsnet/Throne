@@ -218,6 +218,9 @@ set(PROJECT_SOURCES
 
         # Опрос сетевых устройств лежит в cmake/windows/windows.cmake: он только для Windows.
         # Здесь — тексты, которые он показывает, чтобы их видел lupdate на любой платформе.
+        include/configs/UserRules.hpp
+        src/configs/UserRules.cpp
+
         include/configs/CustomOutbounds.hpp
         src/configs/CustomOutbounds.cpp
         include/sys/TunDiagnostics.h
@@ -470,6 +473,16 @@ set(PROJECT_SOURCES
         include/ui/fsnt/ConnectPanel.h
 
         src/ui/fsnt/PingProbe.cpp
+
+        include/ui/fsnt/PingProbe.hpp
+
+        src/ui/fsnt/SpeedProbe.cpp
+
+        include/ui/fsnt/SpeedProbe.hpp
+
+        src/ui/fsnt/RoutingRulesDialog.cpp
+
+        include/ui/fsnt/RoutingRulesDialog.h
         src/ui/fsnt/UpdateWatcher.cpp
 
         include/ui/fsnt/UpdateWatcher.hpp
