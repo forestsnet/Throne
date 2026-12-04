@@ -1,3 +1,14 @@
+#### 1.4.22
+
+* Let a rule address an outbound inside the provider's own config **1**
+* Stop losing a rule's newest field whenever the routing profile is copied **2**
+
+**1**:
+Rules only ever reached the outer layer, the client's own routing in sing-box, which decides tunnel or not. Inside a ready-made Xray config the provider's outbounds stayed unreachable: no rule could say "this domain through their direct" or "that one through their block", which is the literal complaint about adding rules on top of a JSON config. A rule can now carry the tag of an outbound that lives inside that config. It is translated into the Xray schema and placed at the head of the provider's own rules, since ours have to come first or his general ones swallow them, and his rules are left exactly as they were, in content and in order. The translation refuses more than it accepts on purpose: a field with no equivalent refuses the whole rule rather than being quietly dropped, because losing one condition widens a rule, and a person who wrote "this domain from this port" would get "this domain". Process names have no equivalent at all, Xray does not know them, and rule sets reach inside only where geoip.dat and geosite.dat are installed, which by default they are not. Whatever cannot be translated is named in the log with its reason, and the editor warns about both traps while the rule is being written. The same rule is kept out of the outer layer, where its tag does not exist and would stop the core from starting, and that holds for the two collectors that mirror domains into DNS routing as well: a domain handled inside the provider's config exits on his side, so resolving it with our direct DNS would leak the query and return an address the exit never meant.
+
+**2**:
+RouteRule had a copy constructor written by hand, field by field, and the outer layer builds its rules from a copy of the routing profile. Every field added since someone last updated that constructor was silently dropped in the copy. One had already been lost that way, and the inner outbound tag was about to join it, which would have leaked an inner rule into the outer config and stopped the core from starting. The constructor is gone and the compiler writes it now, which ends the whole class of bug rather than this one instance of it.
+
 #### 1.4.21
 
 * Keep the routing of a full Xray config pasted as one object **1**
